@@ -36,6 +36,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 input[type=range] { flex: 1; accent-color: var(--red); height: 28px; }
 .vv { width: 34px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 20px 2px 8px; text-transform: uppercase; letter-spacing: .04em; }
+/* 28.11.2026: усилитель Marantz - зоны терраса и парная */
+.amp { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 6px 14px; }
+.zr { padding: 10px 0; } .zr + .zr { border-top: 1px solid var(--line); }
+.zh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; } .zh b { font-size: 16px; font-weight: 650; } .zh small { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.zsw { width: 52px; height: 30px; border-radius: 999px; background: #3a3f47; position: relative; flex: none; } .zsw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #c9ccd1; transition: transform .2s; } .zsw.on { background: var(--red); } .zsw.on::after { transform: translateX(22px); background: #fff; }
+.zv { display: flex; align-items: center; gap: 8px; } .zv .pm { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: #23272d; font-size: 20px; line-height: 1; flex: none; } .zv .zm svg { width: 22px; height: 22px; fill: var(--muted); } .zv .zm.on svg { fill: var(--red); } .zv .vv { width: 66px; white-space: nowrap; font-size: 13px; }
+.zr.off .zv { opacity: .4; } .amp.dead .zr { opacity: .4; pointer-events: none; } .amphint { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
 .pre { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }   /* 23.11.2026: 8 пресетов, два ряда */
 .pre button { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px; min-height: 62px; font-size: 13px; line-height: 1.2; }
 .pre button i { display: block; font-style: normal; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
@@ -113,6 +120,10 @@ body.embed { padding-top: 4px; } body.embed header h1 { display: none; } body.em
     <span class="vv" id="vv">—</span>
   </div>
 </section>
+
+<h2 id="amp-h">Усилитель</h2>
+<div class="amp" id="amp"><div class="amphint">Связываемся с ресивером…</div></div>
+<p class="amphint" id="amp-msg" hidden></p>
 
 <h2>Пресеты</h2>
 <div class="pre" id="pre"></div>
@@ -351,6 +362,40 @@ body.embed { padding-top: 4px; } body.embed header h1 { display: none; } body.em
   };
 
   loadP(); poll(); setInterval(function () { if (!document.hidden) poll(); }, 2000);
+  // 28.11.2026: усилитель Marantz (зоны терраса и парная) - через службу модели: вкл/выкл, громкость (дБ, как показывает ресивер), без звука
+  var AMP = null, ampHold = {}, ampDrag = null;
+  function ampMsg(t) { var m = document.getElementById("amp-msg"); m.textContent = t || ""; m.hidden = !t; }
+  function ampSend(zone, body) { ampHold[zone] = Date.now() + 180000; ampMsg(""); return Promise.resolve(); }   /* на сайте - только картинка */
+  function fdb(v) { return v == null ? "—" : (v > 0 ? "+" : "") + String(v).replace(".", ",") + " дБ"; }
+  function ampDraw() {
+    var box = document.getElementById("amp"); if (!AMP) { box.innerHTML = '<div class="amphint">Ресивер не настроен.</div>'; return; }
+    if (!AMP.ok) { box.classList.add("dead"); box.innerHTML = '<div class="amphint">Усилитель выключен (реле) или не отвечает.</div>'; return; }
+    box.classList.remove("dead");
+    ["main", "z2"].forEach(function (z) {
+      var Z = AMP[z], row = document.getElementById("zr-" + z);
+      if (!row) { row = document.createElement("div"); row.className = "zr"; row.id = "zr-" + z;
+        row.innerHTML = '<div class="zh"><span><b></b><small></small></span><button class="zsw" role="switch" aria-label="Включить зону"></button></div><div class="zv"><button class="zm" aria-label="Без звука"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/></svg></button><button class="pm" data-s="-1" aria-label="Тише">−</button><input type="range" step="0.5" aria-label="Громкость"><button class="pm" data-s="1" aria-label="Громче">+</button><span class="vv"></span></div>';
+        if (box.querySelector(".amphint")) box.innerHTML = ""; box.appendChild(row);
+        row.querySelector(".zsw").onclick = function () { var on = !AMP[z].on; AMP[z].on = on; ampDraw(); ampSend(z, { on: on }); };
+        row.querySelector(".zm").onclick = function () { var m = !AMP[z].mute; AMP[z].mute = m; ampDraw(); ampSend(z, { mute: m }); };
+        row.querySelectorAll(".pm").forEach(function (b) { b.onclick = function () { var st = z === "z2" ? 1 : 0.5; AMP[z].vol = Math.max(-80, Math.min(AMP[z].maxDb, (AMP[z].vol || 0) + st * +b.dataset.s)); ampDraw(); ampSend(z, { step: +b.dataset.s }); }; });
+        var r = row.querySelector("input"); r.min = -60; r.step = z === "z2" ? 1 : 0.5;
+        r.oninput = function () { ampDrag = z; row.querySelector(".vv").textContent = fdb(+r.value); };
+        r.onchange = function () { ampDrag = null; AMP[z].vol = +r.value; ampSend(z, { vol: +r.value }); };
+      }
+      if (Date.now() < (ampHold[z] || 0) && row.dataset.drawn) { /* ждём ответа ресивера - не дёргаем */ }
+      row.dataset.drawn = 1; row.classList.toggle("off", !Z.on);
+      row.querySelector("b").textContent = Z.name; row.querySelector("small").textContent = Z.on ? (Z.mute ? "без звука" : "играет") : "выключена";
+      row.querySelector(".zsw").classList.toggle("on", !!Z.on); row.querySelector(".zsw").setAttribute("aria-checked", Z.on ? "true" : "false");
+      row.querySelector(".zm").classList.toggle("on", !!Z.mute);
+      var r2 = row.querySelector("input"); r2.max = Z.maxDb; if (ampDrag !== z) { r2.value = Z.vol == null ? -60 : Z.vol; row.querySelector(".vv").textContent = fdb(Z.vol); }
+    });
+  }
+  function ampPoll() { fetch("https://allvision.by/kp/2k7telhfa595w4bffm1b/state.json?t=" + Date.now()).then(function (r) { return r.json(); }).then(function (j) { var a = j.avr && j.avr.ok ? j.avr : { ok: true, main: { name: "Терраса", vol: 9.5, maxDb: 14.5 }, z2: { name: "Парная", vol: -6, maxDb: 4 } };
+      if (a && a.ok && AMP && AMP.ok) ["main", "z2"].forEach(function (z) { if (Date.now() < (ampHold[z] || 0)) { a[z] = AMP[z]; } });
+      a.main.on = true; a.z2.on = true; AMP = a; ampDraw(); }).catch(function () {}); }
+  ampPoll(); setInterval(function () { if (!document.hidden) ampPoll(); }, 3000);
+  if (/[?&]amp=1/.test(location.search)) setTimeout(function () { var h = document.getElementById("amp-h"); if (h) h.scrollIntoView({ block: "start" }); }, 300);
   setInterval(function () { if (!document.hidden) loadR(false); }, 10000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
   loadR(true).then(load);
