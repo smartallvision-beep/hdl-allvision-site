@@ -2609,8 +2609,9 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   }
   function drawAtv() {
     var A = LIVE.atv, on = LIVE.on ? !!(A && A.power === "on") : !!byId.atv.on, tv = byId.tv;
-    if (tv && tv.scr) { var m0 = tv.scr.material; if (on && tv.scrTex) { if (m0.map !== tv.scrTex) { m0.map = tv.scrTex; m0.color.setHex(0xffffff); m0.needsUpdate = true; } } else if (m0.map) { m0.map = null; m0.color.setHex(0x07080a); m0.needsUpdate = true; } else m0.color.setHex(0x07080a);
-      if (tv.scrGlow) tv.scrGlow.intensity = on ? 0.55 : 0; tv.scrOn = on; }
+    var T = LIVE.on && LIVE.tvScreen, lit = T && Date.now() - (LIVE.meAt || 0) < 60000 ? !!T.on : on && !!tv && tv.pos !== "up";   /* версия 363: экран - по самому телевизору Samsung (служба видит, есть ли он в сети); нет данных - как в 362 */   /* версия 362: Apple TV не засыпает и сообщает «вкл», даже когда телевизор погашен и поднят (слово владельца) - экран светится, только если телевизор не поднят */
+    if (tv && tv.scr) { var m0 = tv.scr.material; if (lit && tv.scrTex) { if (m0.map !== tv.scrTex) { m0.map = tv.scrTex; m0.color.setHex(0xffffff); m0.needsUpdate = true; } } else if (m0.map) { m0.map = null; m0.color.setHex(0x07080a); m0.needsUpdate = true; } else m0.color.setHex(0x07080a);
+      if (tv.scrGlow) tv.scrGlow.intensity = lit ? 0.55 : 0; tv.scrOn = lit; }
     if (!atvSpot) return; var t = "выкл";
     if (LIVE.on && (!A || !A.paired || !A.paired.companion)) t = "не привязана"; else if (LIVE.on && A && !A.connected) t = "нет связи";
     else if (on) { var P = A && A.playing; t = P && P.title ? P.title : A && A.app ? A.app : "вкл"; }
@@ -3029,7 +3030,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 361"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 363"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
@@ -3079,7 +3080,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function pull() {
     fetch("api/state", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (st) {
       if (!LIVE.on) { LIVE.on = true; DEV.forEach(function (d) { if (d.type === "cct" || d.type === "dim") d.on = false; if (d.type === "cur" && !d.drape) d.open = 0; }); }
-      LIVE.ok = !!st.busOk; LIVE.fails = 0; LIVE.authed = !!st.authed; LIVE.me = st.me || null; LIVE.meAt = Date.now(); guestDraw(); LIVE.musicCtl = !!st.musicControl; if (!(LIVE.atvPend && Date.now() - LIVE.atvPend < 6000)) LIVE.atv = st.atv || null; LIVE.atvCtl = !!st.atvControl;
+      LIVE.ok = !!st.busOk; LIVE.tvScreen = st.tvScreen || null; LIVE.fails = 0; LIVE.authed = !!st.authed; LIVE.me = st.me || null; LIVE.meAt = Date.now(); guestDraw(); LIVE.musicCtl = !!st.musicControl; if (!(LIVE.atvPend && Date.now() - LIVE.atvPend < 6000)) LIVE.atv = st.atv || null; LIVE.atvCtl = !!st.atvControl;
       var Mn = st.music; if (Mn && LIVE.mPend) { if (Mn.station === LIVE.mPend.name) LIVE.mPend = null; else if (Date.now() - LIVE.mPend.t > 8000) { LIVE.mPend = null; if (open && open.id === "music") showMsg("Плеер не переключил станцию — попробуйте ещё раз"); } else { Mn.station = LIVE.mPend.name; Mn.song = ""; Mn.playback = "play"; } }
       if (Mn && LIVE.mPlayT && Date.now() - LIVE.mPlayT < 3000 && LIVE.music) Mn.playback = LIVE.music.playback;   // плей/пауза: 3 с держим нажатое
       LIVE.music = Mn;
