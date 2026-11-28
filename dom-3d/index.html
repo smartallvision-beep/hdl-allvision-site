@@ -534,7 +534,8 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     { id: "k4", type: "dim", room: "coop", ext: true, bus: "1/130:4", name: "Свет у курей",     p: [-12.9, 2.5],  y: 0.9, k: 3000, bri: 100, inner: true, noDisc: true },
     { id: "k5", type: "dim", room: "coop", ext: true, bus: "1/130:5", name: "Свет под навесом", p: [-12.3, 6.0],  y: 1.5, k: 3000, bri: 100 },
     { id: "k8", type: "dim", room: "terrace", ext: true, bus: "1/130:8", name: "Свет двор",     p: [11.6, 31.4], y: 1.6, k: 4000, bri: 100, noDisc: true, onoff: true },   // версия 278: без диммирования - только вкл/выкл (слово владельца)   // версия 275: прожекторы на гостевом доме (снимок владельца)
-    { id: "music", type: "music", room: "terrace", ext: true, name: "Музыка", p: [7.9, 9.0], y: 2.2 },   // версия 74: музыка на террасе (URRI-2)
+    { id: "music", type: "music", room: "terrace", ext: true, name: "Музыка", p: [7.9, 9.0], y: 2.2 },
+    { id: "amp", type: "music", room: "sauna", name: "Музыка", p: [4.5, 1.5], y: 2.0 },   // версия 364: музыка парной - плеер сразу на блоке усилителя (зона 2 ресивера Marantz)   // версия 74: музыка на террасе (URRI-2)
     { id: "g11", type: "gate", room: "yard", ext: true, name: "Ворота",  p: [21.2, 8.7], y: 0.9 },   // версия 253: ворота за крыльцом
     { id: "g12", type: "gate", room: "yard", ext: true, name: "Калитка", p: [21.2, 7.0], y: 0.9 }
   ];
@@ -2233,6 +2234,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       ms.forEach(function (m, k) { m.on = !anyOn; if (m.on) m.bri = 100; var lv = m.on ? 100 : 0;   /* версия 327: включение коротким касанием - всегда 100 % */ if (LIVE.on) setTimeout(function () { send(m, { level: lv }, "level", lv); }, k * 180); });   /* версия 81: команды с паузой 0,18 с */
       tg.hidden = false; tg.textContent = d.name + " · " + (anyOn ? "выкл" : "вкл"); setTimeout(function () { if (!dim) tg.hidden = true; }, 1200); ui(); return;
     }
+    if (d.id === "amp") { openSheet("amp"); return; }   // версия 364
     if (d.type === "music") { if (LIVE.on && LIVE.authed && LIVE.musicCtl) { musicCmd({ action: "toggle" }); var tp = $("dimtip"); tp.hidden = false; tp.textContent = "Музыка · " + (LIVE.music && LIVE.music.playback === "play" ? "пауза" : "играет"); setTimeout(function () { tp.hidden = true; }, 1300); } else openSheet(d.id); return; }   // версия 74: касание колонки - плей/пауза
     if (d.type === "cur" && canCtl(d)) {                      // версия 49: штора только короткими касаниями - едет, стоп, едет обратно
       if (Math.abs(d.open - d.cur) > 0.5) { d.open = Math.round(d.cur); move(d, "stop", d.open); return; }
@@ -2279,6 +2281,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     if (d.type === "gate") return d.id === "g12" ? GATE.pos === "wicket" : GATE.pos === "open";   /* версия 319: открыта калитка - горит только «Калитка» */   // версия 259
     if (d.type === "tv") return false;
     if (d.type === "atv") return LIVE.on ? !!(LIVE.atv && LIVE.atv.power === "on") : !!d.on;
+    if (d.id === "amp") return !!(LIVE.avr && LIVE.avr.ok && LIVE.avr.z2 && LIVE.avr.z2.on);   // версия 364: горит, если зона 2 (парная) ресивера включена
     if (d.type === "music") return !!(LIVE.music && LIVE.music.ok && LIVE.music.playback === "play");
     return d.on;
   }
@@ -2542,7 +2545,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     ui();
   }
   function openSheet(id) {
-    if (id === "music" && LIVE.on) { closeSheet(); open = byId.music; var mf = $("musp-f"); if (!mf.src) mf.src = "music.html?embed=1"; $("musp").hidden = false; $("dock").hidden = true; document.body.classList.add("sheet-open"); return; }   // версия 297 (владелец: «добавим [новый плеер] на террасу»): вместо окна «Музыка» - плеер /music целиком
+    if ((id === "music" || id === "amp") && LIVE.on) { closeSheet(); open = byId[id]; var mf = $("musp-f"), want = "music.html?embed=1"; if (!mf.src || mf.getAttribute("src") !== want) mf.src = want; $("musp").hidden = false; $("dock").hidden = true; document.body.classList.add("sheet-open"); return; }   // версия 297 (владелец: «добавим [новый плеер] на террасу»): вместо окна «Музыка» - плеер /music целиком
     var d = byId[id]; open = d; var light = d.type === "cct" || d.type === "dim";
     $("s-name").firstChild.nodeValue = d.name; $("s-room").textContent = ROOMS[d.room].name;
     var info = d.type === "fan" || d.type === "ac" || d.type === "tv" || d.type === "gate" || (d.type === "cur" && LIVE.on);
@@ -2988,7 +2991,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     lightPool(); quality(now, dt);   // версия 294
     var nearW = !current ? 0.3 : (current === "terrace" || current === "yard" || current === "coop") ? 0.08 : 0.015;   // версия 296: ближняя граница кадра по виду - снаружи точнее глубина, газон и дорожки не мерцают
     if (camera.near !== nearW) { camera.near = nearW; camera.updateProjectionMatrix(); }
-    if (!(open && (open.id === "atv" || (open.id === "music" && !$("musp").hidden) || open.id === "hp") && !anim && now - (frame.lastR || 0) < 160)) { frame.lastR = now; renderer.render(scene, camera); }   /* версия 290: пока открыт пульт Apple TV, сцену за ним рисуем ~6 раз в секунду - телефон не тратит силы на 3D, площадка отвечает без задержек (после участка сцена стала тяжелее) */
+    if (!(open && (open.id === "atv" || (open.type === "music" && !$("musp").hidden) || open.id === "hp") && !anim && now - (frame.lastR || 0) < 160)) { frame.lastR = now; renderer.render(scene, camera); }   /* версия 290: пока открыт пульт Apple TV, сцену за ним рисуем ~6 раз в секунду - телефон не тратит силы на 3D, площадка отвечает без задержек (после участка сцена стала тяжелее) */
     // версия 69: у края держится стрелка той двери, куда смотрит взгляд (наименьший угол от направления взгляда)
     var fwd = camera.getWorldDirection(v2), best = null, bestA = 9;
     if (current) for (var j = 0; j < spots.length; j++) { var sj = spots[j]; if (!sj.to || sj.from !== current || !sj.show()) continue;
@@ -3030,7 +3033,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 363"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 364"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
@@ -3080,7 +3083,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function pull() {
     fetch("api/state", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (st) {
       if (!LIVE.on) { LIVE.on = true; DEV.forEach(function (d) { if (d.type === "cct" || d.type === "dim") d.on = false; if (d.type === "cur" && !d.drape) d.open = 0; }); }
-      LIVE.ok = !!st.busOk; LIVE.tvScreen = st.tvScreen || null; LIVE.fails = 0; LIVE.authed = !!st.authed; LIVE.me = st.me || null; LIVE.meAt = Date.now(); guestDraw(); LIVE.musicCtl = !!st.musicControl; if (!(LIVE.atvPend && Date.now() - LIVE.atvPend < 6000)) LIVE.atv = st.atv || null; LIVE.atvCtl = !!st.atvControl;
+      LIVE.ok = !!st.busOk; LIVE.tvScreen = st.tvScreen || null; LIVE.avr = st.avr || null; LIVE.fails = 0; LIVE.authed = !!st.authed; LIVE.me = st.me || null; LIVE.meAt = Date.now(); guestDraw(); LIVE.musicCtl = !!st.musicControl; if (!(LIVE.atvPend && Date.now() - LIVE.atvPend < 6000)) LIVE.atv = st.atv || null; LIVE.atvCtl = !!st.atvControl;
       var Mn = st.music; if (Mn && LIVE.mPend) { if (Mn.station === LIVE.mPend.name) LIVE.mPend = null; else if (Date.now() - LIVE.mPend.t > 8000) { LIVE.mPend = null; if (open && open.id === "music") showMsg("Плеер не переключил станцию — попробуйте ещё раз"); } else { Mn.station = LIVE.mPend.name; Mn.song = ""; Mn.playback = "play"; } }
       if (Mn && LIVE.mPlayT && Date.now() - LIVE.mPlayT < 3000 && LIVE.music) Mn.playback = LIVE.music.playback;   // плей/пауза: 3 с держим нажатое
       LIVE.music = Mn;
