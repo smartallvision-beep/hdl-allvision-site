@@ -94,6 +94,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .spot.mus.on { border-color: var(--accent); } .spot.mus.on i { color: var(--accent); }
 .spot.temp { font-size: 15px; font-weight: 700; padding: 4px 10px; font-variant-numeric: tabular-nums; background: rgba(20,22,26,.55); color: var(--muted); }
 .spot.temp.on { color: var(--warm); border-color: rgba(255,180,107,.55); }
+.spot.temp.flo { color: var(--ink); } .spot.temp.flo.on { color: var(--warm); } .spot.temp.flo.off { color: var(--muted); }   /* версия 360: пол включён и держит - светлая цифра, греет - тёплая, выключен - серая «выкл» */
+#row-flo.off > label, #row-flo.off > input[type=range] { opacity: .38; filter: grayscale(1); transition: opacity .25s; }   /* версия 361: пол выключен - ползунок и цифра притенены (слово владельца) */
+#row-floff { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; } #row-floff[hidden] { display: none; } #row-floff input { width: 92px; font-size: 18px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--panel-2); background: var(--panel-2); color: var(--ink); letter-spacing: 4px; } #row-floff button { padding: 9px 14px; border-radius: 10px; border: 0; font-size: 15px; } #floff-go { background: #b8423a; color: #fff; } #floff-no { background: var(--panel-2); color: var(--ink); } #row-floff small { width: 100%; color: var(--muted); }
 /* версия 186: метка климата - стеклянная, читается на телефоне; кондиционер и CO2 */
 .spot.clim { font-size: 15px; font-weight: 600; padding: 6px 13px; gap: 10px; background: rgba(20,22,26,.42); border-color: rgba(255,255,255,.2); font-variant-numeric: tabular-nums; }
 .spot.clim .ac { color: #9fd8ff; } .spot.clim .ac.off { color: var(--muted); font-weight: 500; } .spot.clim .ac.heat { color: var(--warm); }
@@ -343,6 +346,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
     <div class="row" id="row-cur"><label for="r-cur">Штора открыта <b id="v-cur">0 %</b></label><input id="r-cur" type="range" min="0" max="100" step="5"></div>
     <div class="row" id="row-flo">   <!-- версия 338: ползунок температуры (слово владельца), без выключателя контура -->
       <label for="r-flo">Температура пола <b><span id="v-set">23</span><small> °C</small></b></label><input id="r-flo" type="range" min="15" max="30" step="1"><small class="ac-now" id="v-now">сейчас 22,5 °C</small>
+      <form id="row-floff" hidden><small>Выключить пол можно только по коду. Включить — всегда.</small><input id="floff-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="код"><button id="floff-go" type="submit">Выключить</button><button id="floff-no" type="button">Отмена</button></form>   <!-- версия 360 -->
     </div>
     <div id="row-ac" hidden>   <!-- версия 187: кондиционер - режим, температура, скорость -->
       <div class="row" id="row-acsp"><label for="r-acsp">Температура <b><span id="v-acsp">22</span> °C</b></label><input id="r-acsp" type="range" min="16" max="30" step="1"><small class="ac-now" id="v-acnow"></small></div>   <!-- версия 188: ползунок (слово владельца) -->
@@ -2524,7 +2528,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     });
     if (musSpot) { var Mu = LIVE.music, play = !!(Mu && Mu.ok && Mu.playback === "play"); musSpot.el.classList.toggle("on", play);
       musSpot.el.querySelector("i").textContent = "♪"; musSpot.el.querySelector("span").textContent = play ? (Mu.station || "Музыка") : "Музыка";   /* версия 319: плеер стоит - просто «Музыка» (раньше «Режим трансляции · пауза») */ }
-    DEV.forEach(function (d) { if (d.fanSpot) { d.fanSpot.el.textContent = String(d.lvl);   /* версия 120: только цифра */ d.fanSpot.el.classList.toggle("on", d.lvl > 0); } if (d.fanCap && d.fanCap.v !== d.lvl) { var fc = d.fanCap, x = fc.c; fc.v = d.lvl; fc.m.visible = d.lvl > 0; x.fillStyle = "#0b1a26"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#2f9be8"; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.stroke(); x.fillStyle = "#7fd3ff"; x.shadowColor = "#2f9be8"; x.shadowBlur = 14; x.font = "bold 78px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "bold " + (d.lvl >= 8 || d.lvl <= 1 ? 44 : 78) + "px Arial, sans-serif"; x.fillText(d.lvl >= 8 ? "max" : d.lvl <= 1 ? "min" : String(d.lvl), 64, 68); x.shadowBlur = 0; fc.t.needsUpdate = true; if (d.fanSpr) { var sp = d.fanSpr, y2 = sp.c; sp.s.visible = d.lvl > 0; y2.clearRect(0, 0, 128, 96); y2.fillStyle = dim && dim.fan && dim.d === d ? "#d32f2f" : "#083a73";   /* версия 133: пока меняем - красная */ y2.shadowBlur = 0;   /* версия 156: без белой обводки вокруг цифры (слово владельца) */   /* версия 123: тёмно-синяя цифра с белой обводкой - читается на дереве */ var tx2 = d.lvl >= 8 ? "max" : d.lvl <= 1 ? "min" : String(d.lvl); y2.font = "bold " + (d.lvl >= 8 || d.lvl <= 1 ? 54 : 80) + "px Arial, sans-serif"; y2.textAlign = "center"; y2.textBaseline = "middle"; y2.fillText(tx2, 64, 52);   /* версия 122: на последней скорости - max */ sp.t.needsUpdate = true; } } if (d.fanGlow) d.fanGlow.emissive.setHex(d.lvl > 0 ? 0x1d6fb8 : 0x000000); if (d.fanM && !d.fanGlow) { d.fanM.color.setHex(d.lvl > 0 ? 0x2f9be8 : 0x8e8f91); d.fanM.emissive.setHex(d.lvl > 0 ? 0x0b4f86 : 0x000000); } d.spotRef.el.classList.toggle("on", isOn(d)); if (d.type === "flo") [d.spotRef].concat(d.extra || []).forEach(function (e) { e.el.textContent = d.off ? "выкл" : d.set + "°"; e.el.classList.toggle("on", isOn(d)); }); });
+    DEV.forEach(function (d) { if (d.fanSpot) { d.fanSpot.el.textContent = String(d.lvl);   /* версия 120: только цифра */ d.fanSpot.el.classList.toggle("on", d.lvl > 0); } if (d.fanCap && d.fanCap.v !== d.lvl) { var fc = d.fanCap, x = fc.c; fc.v = d.lvl; fc.m.visible = d.lvl > 0; x.fillStyle = "#0b1a26"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#2f9be8"; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.stroke(); x.fillStyle = "#7fd3ff"; x.shadowColor = "#2f9be8"; x.shadowBlur = 14; x.font = "bold 78px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "bold " + (d.lvl >= 8 || d.lvl <= 1 ? 44 : 78) + "px Arial, sans-serif"; x.fillText(d.lvl >= 8 ? "max" : d.lvl <= 1 ? "min" : String(d.lvl), 64, 68); x.shadowBlur = 0; fc.t.needsUpdate = true; if (d.fanSpr) { var sp = d.fanSpr, y2 = sp.c; sp.s.visible = d.lvl > 0; y2.clearRect(0, 0, 128, 96); y2.fillStyle = dim && dim.fan && dim.d === d ? "#d32f2f" : "#083a73";   /* версия 133: пока меняем - красная */ y2.shadowBlur = 0;   /* версия 156: без белой обводки вокруг цифры (слово владельца) */   /* версия 123: тёмно-синяя цифра с белой обводкой - читается на дереве */ var tx2 = d.lvl >= 8 ? "max" : d.lvl <= 1 ? "min" : String(d.lvl); y2.font = "bold " + (d.lvl >= 8 || d.lvl <= 1 ? 54 : 80) + "px Arial, sans-serif"; y2.textAlign = "center"; y2.textBaseline = "middle"; y2.fillText(tx2, 64, 52);   /* версия 122: на последней скорости - max */ sp.t.needsUpdate = true; } } if (d.fanGlow) d.fanGlow.emissive.setHex(d.lvl > 0 ? 0x1d6fb8 : 0x000000); if (d.fanM && !d.fanGlow) { d.fanM.color.setHex(d.lvl > 0 ? 0x2f9be8 : 0x8e8f91); d.fanM.emissive.setHex(d.lvl > 0 ? 0x0b4f86 : 0x000000); } d.spotRef.el.classList.toggle("on", isOn(d)); if (d.type === "flo") [d.spotRef].concat(d.extra || []).forEach(function (e) { e.el.textContent = d.off ? "выкл" : d.set + "°"; e.el.classList.add("flo"); e.el.classList.toggle("on", isOn(d)); e.el.classList.toggle("off", !!d.off); }); });
   }
   function sceneSet(s) {
     DEV.forEach(function (d) {
@@ -2543,13 +2547,13 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     $("s-name").firstChild.nodeValue = d.name; $("s-room").textContent = ROOMS[d.room].name;
     var info = d.type === "fan" || d.type === "ac" || d.type === "tv" || d.type === "gate" || (d.type === "cur" && LIVE.on);
     $("row-music").hidden = d.type !== "music"; $("row-atv").hidden = d.type !== "atv"; $("atv-menu").hidden = d.type !== "atv"; $("atv-pw").hidden = d.type !== "atv"; $("s-x").hidden = d.type === "atv"; $("sheet").classList.toggle("atvmode", d.type === "atv");   /* версия 241: у Apple TV крестика нет - сворачивает стрелка в ряду избранных */ if (d.type === "atv" && open !== shown) { $("atv-apps").hidden = true; $("atv-touch").hidden = false; $("atv-menu").classList.remove("on"); }
-    $("row-rgb").hidden = !d.rgbW; $("row-ac").hidden = d.type !== "ac"; $("row-fan").hidden = d.type !== "fan"; $("row-turbo").hidden = d.type !== "fan"; $("s-sw").hidden = !(light || d.type === "ac") || !!d.rgbW;   /* версия 203: у вытяжек выключателя нет */ $("row-bri").hidden = !light || !!d.rgbW || !!d.onoff; $("row-cct").hidden = d.type !== "cct"; $("row-cur").hidden = d.type !== "cur" || LIVE.on; $("row-flo").hidden = d.type !== "flo";
+    $("row-rgb").hidden = !d.rgbW; $("row-ac").hidden = d.type !== "ac"; $("row-fan").hidden = d.type !== "fan"; $("row-turbo").hidden = d.type !== "fan"; $("s-sw").hidden = !(light || d.type === "ac" || d.type === "flo") || !!d.rgbW; if (open !== shown) $("row-floff").hidden = true;   /* версия 203: у вытяжек выключателя нет */ $("row-bri").hidden = !light || !!d.rgbW || !!d.onoff; $("row-cct").hidden = d.type !== "cct"; $("row-cur").hidden = d.type !== "cur" || LIVE.on; $("row-flo").hidden = d.type !== "flo";
     var may = LIVE.on && !!LIVE.control[d.srvId], ctl = canCtl(d);
     if (open !== shown) $("s-msg").hidden = true; shown = open;
     $("row-info").hidden = !info; $("row-ro").hidden = !LIVE.on || ctl;
     $("row-ro").textContent = may ? "Чтобы управлять, введите код (один раз на этом телефоне)." : "Только просмотр: показано то, что сейчас на шине дома. Управление этим устройством добавим следующими шагами.";
     $("row-pin").hidden = !may || ctl;
-    ["s-sw", "r-bri", "r-cct", "r-cur", "r-flo"].forEach(function (x) { $(x).disabled = LIVE.on && !(ctl && (light || ((d.type === "ac" || d.type === "fan") && x === "s-sw") || (d.type === "flo" && x === "r-flo"))); });
+    ["s-sw", "r-bri", "r-cct", "r-cur", "r-flo"].forEach(function (x) { $(x).disabled = LIVE.on && !(ctl && (light || ((d.type === "ac" || d.type === "fan" || d.type === "flo") && x === "s-sw") || (d.type === "flo" && x === "r-flo"))); });
     $("dock").hidden = true; $("sheet").hidden = false; document.body.classList.add("sheet-open"); fill();
   }
   // версия 74: музыка на террасе - пресеты, плей/пауза, громкость (команды через службу модели на URRI-2)
@@ -2704,7 +2708,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     if (d.type === "cct") { $("r-cct").value = d.k; $("v-cct").textContent = d.k + " K" + (d.k <= 3000 ? " · тёплый" : d.k >= 5000 ? " · холодный" : " · нейтральный"); }
     if (d.type === "cur") { $("r-cur").value = d.open; $("v-cur").textContent = d.open + " %"; }
     if (d.type === "cct" && LIVE.on && !d.kKnown) $("v-cct").textContent = "ещё не известен";
-    if (d.type === "flo") { $("v-set").textContent = d.set; if (!LIVE.busy) { $("r-flo").value = Math.max(15, Math.min(30, d.set)); floPaint(+$("r-flo").value); } $("v-now").innerHTML = "<span>15°</span><span>" + (d.off ? "выключен" : "сейчас " + String(d.now.toFixed(1)).replace(".", ",") + " °C · " + (d.set > d.now ? "греет" : "держит")) + "</span><span>30°</span>"; }
+    if (d.type === "flo") { $("s-sw").setAttribute("aria-checked", d.off ? "false" : "true"); $("row-flo").classList.toggle("off", !!d.off); $("v-set").textContent = d.set; if (!LIVE.busy) { $("r-flo").value = Math.max(15, Math.min(30, d.set)); floPaint(+$("r-flo").value); } $("v-now").innerHTML = "<span>15°</span><span>" + (d.off ? "выключен" : "сейчас " + String(d.now.toFixed(1)).replace(".", ",") + " °C · " + (d.set > d.now ? "греет" : "держит")) + "</span><span>30°</span>"; }
     var t = "";
     if (d.type === "fan") t = (d.lvl > 0 ? "Работает, скорость " + d.lvl + " из 8" : "Скорость не прочитана") + (canCtl(d) ? ". Вытяжка не выключается — самая тихая скорость min. Удержание кнопки внизу тоже меняет скорость." : "");   /* версия 203 */
     if (d.rgbW) { $("row-info").hidden = false; t = !d.on ? "Выключен" : d.colorRun ? "Цветной сценарий" : d.bri >= 100 ? "Белый" : "Горит (сценарий или цвет)"; ["rgb-w", "rgb-c", "rgb-off"].forEach(function (x) { $(x).disabled = LIVE.on && !canCtl(d); }); $("rgb-w").className = d.on && !d.colorRun && d.bri >= 100 ? "on" : ""; $("rgb-c").className = d.on && d.colorRun ? "on" : ""; }
@@ -2768,10 +2772,21 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   $("s-sw").addEventListener("click", function () {
     if (open && open.type === "ac") { acSet({ on: !open.on }); return; }   // версия 187
     if (open && open.type === "atv") { atvToggle(); return; }   // версия 231
+    if (open && open.type === "flo") { var dP = open; if (LIVE.on && !canCtl(dP)) { showMsg("Сначала введите код."); return; }   // версия 360 (слово владельца): включить - всегда, выключить - только по коду
+      if (dP.off) { dP.off = false; dP.fonWant = true; dP.fonHold = Date.now() + 9000; $("row-floff").hidden = true; if (LIVE.on) fetch("api/cmd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: dP.srvId, on: true }) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "ошибка"); }); }).catch(function (e2) { dP.fonHold = 0; showMsg(e2.message); }); tip(dP.name + " · включён", false, 1800); fill(); }
+      else { $("row-floff").hidden = false; $("floff-pin").value = ""; setTimeout(function () { $("floff-pin").focus(); }, 50); }
+      return; }
     if (open && open.type === "fan") { var dF = open; if (LIVE.on && !canCtl(dF)) { showMsg("Сначала введите код."); return; } if (dF.lvl > 0) { dF.lastSpd = dF.lvl; dF.lvl = 0; } else dF.lvl = dF.lastSpd || 3; if (LIVE.on) send(dF, { speed: dF.lvl }, "level", dF.lvl); fill(); return; }   // версия 200
     open.on = !open.on; if (open.on && (open.type === "cct" || open.type === "dim") && !open.rgbW) open.bri = 100;   /* версия 328 (владелец: «да, пусть тоже включает на 100 %»): выключатель в окне светильника включает на 100 %, как короткое касание */ fill();
     if (canCtl(open)) { var lv = open.on ? Math.max(1, open.bri || 100) : 0; send(open, { level: lv }, "level", lv); }
   });
+  $("floff-no").addEventListener("click", function () { $("row-floff").hidden = true; });
+  $("row-floff").addEventListener("submit", function (e) { e.preventDefault(); var dP = open, pin = $("floff-pin").value.trim(); if (!dP || dP.type !== "flo" || !pin) return; $("row-floff").hidden = true;
+    if (!LIVE.on) { dP.off = true; fill(); return; }
+    fetch("api/cmd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: dP.srvId, on: false, pin: pin }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "ошибка"); }); })
+      .then(function () { dP.off = true; dP.fonWant = false; dP.fonHold = Date.now() + 9000; tip(dP.name + " · выключен", false, 1800); fill(); })
+      .catch(function (e2) { showMsg(/неверный код/i.test(e2.message) ? "Неверный код — пол не выключен." : e2.message); }); });
   $("r-bri").addEventListener("input", function () { LIVE.busy = true; open.bri = +this.value; open.on = true; fill(); });
   $("r-cct").addEventListener("input", function () { LIVE.busy = true; open.k = +this.value; open.kKnown = true; fill(); });
   $("r-bri").addEventListener("change", function () { LIVE.busy = false; if (canCtl(open)) send(open, { level: +this.value }, "level", +this.value); });
@@ -3014,7 +3029,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 359"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 361"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
@@ -3050,7 +3065,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
         if (s.level != null) { d.on = s.level > 0; if (s.level > 0) d.bri = d.onoff ? 100 : s.level; }
         if (s.k) { d.k = Math.max(2700, Math.min(6000, s.k)); d.kKnown = true; }
       }
-      if (d.type === "flo") { if (s.sp != null && !(d.floHold > Date.now() && s.sp !== d.set)) { d.set = s.sp; d.floHold = 0; }   /* версия 338: пока ждём ответа модуля на новую уставку - старую не возвращаем */ if (s.cur != null) d.now = s.cur; d.off = s.on === false; }
+      if (d.type === "flo") { if (s.sp != null && !(d.floHold > Date.now() && s.sp !== d.set)) { d.set = s.sp; d.floHold = 0; }   /* версия 338: пока ждём ответа модуля на новую уставку - старую не возвращаем */ if (s.cur != null) d.now = s.cur; if (!(d.fonHold > Date.now() && (s.on !== false) !== d.fonWant)) { d.off = s.on === false; d.fonHold = 0; } }   /* версия 360: пока модуль не подтвердил вкл/выкл - не перетираем */
       if (d.type === "fan" && s.level != null && !(dim && dim.d === d)) d.lvl = s.level;   /* версия 132: пока держите, опрос шины не сбивает скорость - иначе казалось, что крутится по кругу */
       if (d.type === "ac") { d.cur = s.cur; if (!(d.acHold > Date.now())) { d.on = s.on; d.mode = s.mode; d.sp = s.sp; d.fan = s.fan; } }   /* версия 187: пока ждём ответа на команду - не перетираем */
       if (d.type === "tv") { d.moving = s.up > 0 ? "вверх" : s.down > 0 ? "вниз" : ""; if (s.pos) d.pos = s.pos; if (s.pos === "mid" && typeof s.y === "number") d.tvFrac = s.y; }
