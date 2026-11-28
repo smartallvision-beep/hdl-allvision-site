@@ -2281,7 +2281,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     if (d.type === "gate") return d.id === "g12" ? GATE.pos === "wicket" : GATE.pos === "open";   /* версия 319: открыта калитка - горит только «Калитка» */   // версия 259
     if (d.type === "tv") return false;
     if (d.type === "atv") return LIVE.on ? !!(LIVE.atv && LIVE.atv.power === "on") : !!d.on;
-    if (d.id === "amp") return !!(LIVE.avr && LIVE.avr.ok && LIVE.avr.z2 && LIVE.avr.z2.on);   // версия 364: горит, если зона 2 (парная) ресивера включена
+    if (d.id === "amp") return true;   /* на сайте музыка парной всегда показана включённой (слово владельца 29.11.2026) */   // версия 364: горит, если зона 2 (парная) ресивера включена
     if (d.type === "music") return !!(LIVE.music && LIVE.music.ok && LIVE.music.playback === "play");
     return d.on;
   }
