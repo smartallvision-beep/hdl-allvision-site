@@ -137,6 +137,26 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .chip.qm.on { color: var(--ink); border-color: var(--muted); }
 /* версия 320: отклик на касание, экран «Дом сейчас», колонка устройств на широком экране */
 .dimtip { max-width: calc(100vw - 32px); } .dimtip.warn { color: var(--warm); border-color: rgba(255,180,107,.6); white-space: normal; text-align: center; border-radius: 16px; z-index: 9; }
+/* версия 367: погода на плане и в общем виде */
+.wxbtn { position: absolute; left: var(--gut-l); top: 64px; z-index: 5; display: flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.22); background: rgba(20,22,26,.6); color: var(--ink); border-radius: 999px; padding: 4px 12px 4px 6px; font-size: 15px; font-weight: 600; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.wxbtn svg { width: 28px; height: 28px; }
+.wxp { position: absolute; left: var(--gut-l); top: 108px; z-index: 6; width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 260px); overflow-y: auto; background: rgba(18,20,24,.92); border: 1px solid rgba(255,255,255,.16); border-radius: 16px; padding: 12px 12px 10px; color: var(--ink); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.wxp .now { display: flex; align-items: center; gap: 10px; }
+.wxp .now svg { width: 52px; height: 52px; flex: none; }
+.wxp .now b { font-size: 30px; font-weight: 700; line-height: 1; }
+.wxp .now small { display: block; font-size: 13px; opacity: .75; margin-top: 3px; }
+.wxp .meta { font-size: 12.5px; opacity: .7; margin: 8px 0 10px; line-height: 1.4; }
+.wxp .hrs { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin: 0 -4px 6px; scrollbar-width: none; }
+.wxp .hrs::-webkit-scrollbar { display: none; }
+.wxp .hr { flex: none; width: 44px; text-align: center; font-size: 12px; }
+.wxp .hr svg { width: 26px; height: 26px; display: block; margin: 3px auto; }
+.wxp .hr span { opacity: .65; }
+.wxp .hr b { font-weight: 600; font-size: 13px; }
+.wxp .dy { display: grid; grid-template-columns: 74px 30px 1fr; align-items: center; gap: 6px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 13.5px; }
+.wxp .dy svg { width: 26px; height: 26px; }
+.wxp .dy .tt { text-align: right; } .wxp .dy .tt i { font-style: normal; opacity: .55; margin-left: 8px; }
+.wxp .src { font-size: 11px; opacity: .45; margin-top: 6px; }
+
 .nowbtn { position: absolute; right: var(--gut-r); top: 64px; z-index: 5; border: 1px solid rgba(255,255,255,.22); background: rgba(20,22,26,.6); color: var(--ink); border-radius: 999px; padding: 8px 14px; font-size: 13.5px; font-weight: 600; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .hnow { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 14px var(--gut-r) calc(18px + env(safe-area-inset-bottom, 0px)) var(--gut-l); max-width: 560px; margin: 0 auto; box-shadow: 0 -10px 30px rgba(0,0,0,.45); max-height: 84vh; overflow-y: auto; }
 .hnow-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; } .hnow-head b { font-size: 19px; } .hnow-head small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
@@ -326,6 +346,8 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
   <div class="nowdim" id="nowdim"></div>
   <button type="button" class="nowbtn" id="nowbtn" hidden>Дом сейчас ›</button>   <!-- версия 320 -->
   <div class="hnow" id="hnow" hidden></div>
+  <button type="button" class="wxbtn" id="wxbtn" hidden></button>   <!-- версия 367: погода -->
+  <div class="wxp" id="wxp" hidden></div>
   <div class="dock" id="dock">
     <div class="hint" id="hint">Дом вращается пальцем. Коснитесь комнаты, чтобы войти.</div>
     <div class="chips" id="chips"></div>
@@ -618,7 +640,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     scene.add(grp);
     var C = function (h) { return new THREE.Color(h); }, N = { top: C(0x04060c), mid: C(0x0b1424), hor: C(0x1c2c48) }, D = { top: C(0x2f7fe0), mid: C(0x74b6f2), hor: C(0xdcecf8) }, K = { top: C(0x1b2a55), mid: C(0x7a5f86), hor: C(0xe6a678) };
     scene.fog.near = 55; scene.fog.far = 118;   /* земля у дальней границы кадра полностью уходит в цвет горизонта - без полосы */
-    var S = { grp: grp, moon: moonS, hemiK: 1, moonLit: 1, dayF: 0, duskF: 0, hor: C(0x1c2c48), sunC: C(0xb9c8ea), sunI: 0.5, hemiS: C(0x93a8d8), hemiG: C(0x1c2026) };
+    var S = { grp: grp, moon: moonS, stars: stars, hemiK: 1, moonLit: 1, dayF: 0, duskF: 0, hor: C(0x1c2c48), sunC: C(0xb9c8ea), sunI: 0.5, hemiS: C(0x93a8d8), hemiG: C(0x1c2026) };
     var ss = function (a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     S.update = function () {
       var mp = moonPhase(); if (Math.abs(mp - moonPh) > 0.004) { moonPh = mp; drawMoon(mp); moonT.needsUpdate = true; }   /* версия 353: фаза луны обновляется раз в минуту вместе с небом */
@@ -626,15 +648,16 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       var q = /[?&]hour=([\d.]+)/.exec(location.search), now = new Date(), hh = q ? +q[1] : now.getHours() + now.getMinutes() / 60, st = sunTimes(now);
       var dayF = Math.min(ss(st.rise - 0.55, st.rise + 0.45, hh), 1 - ss(st.set - 0.45, st.set + 0.55, hh)), duskF = Math.max(0, 1 - Math.min(Math.abs(hh - st.rise), Math.abs(hh - st.set)) / 0.9); duskF = duskF * duskF * (3 - 2 * duskF);
       S.dayF = dayF; S.duskF = duskF; S.hour = hh; S.rise = st.rise; S.set = st.set;
-      var mix = function (k) { return N[k].clone().lerp(D[k], dayF).lerp(K[k], duskF * (k === "top" ? 0.5 : 0.9)); }, top = mix("top"), mid = mix("mid"), hor = mix("hor");
+      var cl = window.WX ? WX.cloud : 0, GRY = { top: C(0x15181d).lerp(C(0x8a929c), dayF), mid: C(0x1a1d22).lerp(C(0xa4abb4), dayF), hor: C(0x22262c).lerp(C(0xbcc2c9), dayF) };   /* версия 367: облака - небо серее */
+      var mix = function (k) { return N[k].clone().lerp(D[k], dayF).lerp(K[k], duskF * (k === "top" ? 0.5 : 0.9)).lerp(GRY[k], cl * 0.85); }, top = mix("top"), mid = mix("mid"), hor = mix("hor");
       var gr = g2.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#" + top.getHexString()); gr.addColorStop(0.38, "#" + top.getHexString()); gr.addColorStop(0.483, "#" + mid.getHexString()); gr.addColorStop(0.55, "#" + hor.getHexString()); gr.addColorStop(1, "#" + hor.getHexString()); g2.fillStyle = gr; g2.fillRect(0, 0, 4, 256); tex.needsUpdate = true;
-      stars.material.opacity = Math.max(0, 1 - dayF * 2 - duskF * 0.7) * 0.9; moonS.material.opacity = Math.max(0, 1 - dayF * 1.8);
-      S.hor.copy(hor); S.sunC.set(0xb9c8ea).lerp(C(0xfff2dc), dayF).lerp(C(0xffb07a), duskF * 0.7); var lit = (1 - Math.cos(2 * Math.PI * moonPh)) / 2; S.moonLit = lit; S.sunI = 0.5 * (0.25 + 0.95 * lit) * (1 - dayF) + dayF + 0.15 * duskF; S.hemiK = dayF + (1 - dayF) * (0.45 + 0.6 * lit);   /* версия 354 (слово владельца): ночью свет на улице по фазе луны - полнолуние светлее, новолуние темнее (не до черноты); в комнатах не влияет */
+      stars.material.opacity = Math.max(0, 1 - dayF * 2 - duskF * 0.7) * 0.9; moonS.material.opacity = Math.max(0, 1 - dayF * 1.8); S.moonBase = moonS.material.opacity; S.starBase = stars.material.opacity;
+      S.hor.copy(hor); S.sunC.set(0xb9c8ea).lerp(C(0xfff2dc), dayF).lerp(C(0xffb07a), duskF * 0.7); var lit = (1 - Math.cos(2 * Math.PI * moonPh)) / 2; S.moonLit = lit; S.sunI = 0.22 * (0.25 + 0.95 * lit) * (1 - dayF) + dayF + 0.15 * duskF; S.hemiK = dayF + (1 - dayF) * (0.2 + 0.3 * lit);   /* версия 365 (владелец: «ночь сильно светлая»): лунный свет и фон на улице ночью примерно вдвое слабее */   /* версия 354 (слово владельца): ночью свет на улице по фазе луны - полнолуние светлее, новолуние темнее (не до черноты); в комнатах не влияет */
       S.hemiS.set(0x93a8d8).lerp(C(0xe4eeff), dayF).lerp(C(0xc0b2d0), duskF * 0.6); S.hemiG.set(0x1c2026).lerp(C(0x8a8478), dayF);
     };
     return S;
   })();
-  SKY.update(); setInterval(SKY.update, 60000);
+  SKY.update(); setInterval(SKY.update, 60000); window.SKY = SKY;   // версия 367: для проверки
 
 
   function mat(color, extra) { var o = { color: color, roughness: 0.9, metalness: 0 }; if (extra) for (var k in extra) o[k] = extra[k]; return new THREE.MeshStandardMaterial(o); }
@@ -817,7 +840,11 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   box(2.9, -0.6, -0.15, 12.9, -0.02, 7.05, stoneM);                                   // цоколь
   box(3.0, -0.16, 7.05, 12.86, -0.02, 10.02, deckM);                                  // настил крытой террасы
   box(-0.02, -0.16, -0.02, 2.9, -0.02, 10.02, deckM);                                 // настил открытой террасы
-  [3.05, 6.05, 9.75, 12.75].forEach(function (x) { box(x - 0.1, -0.6, 9.8, x + 0.1, -0.16, 10.0, stoneM); });
+  (function () {   /* версия 376 (владелец: «нет, в цвет террасы, досками»): фундамент крытой террасы зашит доской цвета настила */
+    var c = document.createElement("canvas"); c.width = 256; c.height = 64; var g = c.getContext("2d"); g.fillStyle = "#8a7560"; g.fillRect(0, 0, 256, 64);
+    for (var i = 0; i < 4; i++) { g.fillStyle = ["#8e7963", "#836e59", "#927d67", "#88735d"][i]; g.fillRect(0, i * 16 + 1, 256, 14); g.fillStyle = "#4a3e32"; g.fillRect(0, i * 16 + 15, 256, 1); }
+    var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(4, 0.44 / 0.6);
+    var skM = mat(0xffffff, { map: t, roughness: 0.85, emissive: 0x1a1612, emissiveMap: t });   /* версия 377 (владелец: «светлее намного, в цвет террасы»): светлая доска и подсвет - не уходит в тень */ box(3.0, -0.6, 7.05, 12.86, -0.16, 10.0, skM); })();   // версия 375 (снимок владельца: «здесь снизу не на сваях, а фундамент»): крытая терраса стоит на сплошном фундаменте, открытая - на сваях
   [0.12, 1.5].forEach(function (x) { [0.15, 2.5, 5.0, 7.5, 9.8].forEach(function (z) { box(x - 0.08, -0.6, z - 0.08, x + 0.08, -0.16, z + 0.08, stoneM); }); });
   for (var st = 0; st < 3; st++) box(12.86 + 0.34 * st, -0.6, 7.5, 12.86 + 0.34 * (st + 1), -0.17 - 0.14 * st, 9.2, deckM);   // крыльцо
   // ---------------------------------------------------------------- версия 301: котельная и тепловой насос (снимок владельца 24.11.2026 с пометками:
@@ -888,11 +915,13 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     // газон
     var grassT = ctex(256, 256, function (c, w, h) { c.fillStyle = "#4f7a35"; c.fillRect(0, 0, w, h);
       for (var i = 0; i < 2600; i++) { var r = rnd(i), q = rnd(i + 7.3); c.fillStyle = ["#5d8a3e", "#44692d", "#6a9646", "#3d5f28"][i % 4]; c.globalAlpha = 0.35; c.fillRect(r * w, q * h, 1.5, 3 + rnd(i + 3) * 4); } c.globalAlpha = 1; }, 40, 36);
+    window.SITE_GRASS = grassT;   // версия 367: снег рисуется прямо в этой текстуре
     flat(-24, -24, 40, 42, G + 0.004, mat(0xffffff, { map: grassT, roughness: 1 }));   /* версия 253: газон уходит от террасы вдаль (+z), забор с воротами - за крыльцом (x 21,5) */
     var yardN0 = scene.children.length;   // версия 253: ворота, забор, туя, ели строятся в прежних осях и потом поворачиваются группой на место
     // гравий у ворот и накатанная колея к террасе
     var gravT = ctex(128, 128, function (c, w, h) { c.fillStyle = "#a89a86"; c.fillRect(0, 0, w, h);
       for (var i = 0; i < 1500; i++) { c.fillStyle = ["#8f8270", "#c2b6a2", "#7a6f60", "#b3a690"][i % 4]; c.fillRect(rnd(i) * w, rnd(i + 1.7) * h, 2, 2); } }, 3, 1);
+    window.SITE_GRAVEL = gravT;   // версия 373: дорогу тоже присыпает снегом
     flat(12.4, 17.2, 18.2, 19.25, G + 0.008, mat(0xffffff, { map: gravT, roughness: 1 }));
     var gravT2 = gravT.clone(); gravT2.needsUpdate = true; gravT2.repeat.set(4, 3); flat(11.8, 19.25, 19.0, 25.4, G + 0.008, mat(0xffffff, { map: gravT2, roughness: 1 }));   // версия 261: за воротами та же гравийная дорога (слово владельца)
     var rutM = mat(0x6e6a4a, { roughness: 1 });
@@ -921,6 +950,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var thujaT = ctex(128, 128, function (c, w, h) { c.fillStyle = "#43733a"; c.fillRect(0, 0, w, h);
       for (var i = 0; i < 1800; i++) { c.fillStyle = ["#558a45", "#3a6630", "#62994f", "#2f5527"][i % 4]; c.beginPath(); c.arc(rnd(i) * w, rnd(i + 4.1) * h, 1 + rnd(i + 2) * 2.2, 0, 7); c.fill(); } }, 1, 1);
     var hedgeM = mat(0xffffff, { map: thujaT, roughness: 1 }), HX0 = -16.2, HX1 = 12.0,   /* версия 262 (владелец): туя до самых ворот, полотно откатывается за неё - между туей и забором */ HL = HX1 - HX0;
+    window.SITE_HEDGE = hedgeM;   // версия 367: туя под снегом светлеет
     thujaT.repeat.set(HL / 1.2, 1);
     var hb = new THREE.Mesh(new THREE.BoxGeometry(HL, 1.15, 0.9), hedgeM); hb.position.set((HX0 + HX1) / 2, G + 0.575, 18.45); scene.add(hb);
     var ht = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, HL, 14, 1), hedgeM); ht.rotation.z = Math.PI / 2; ht.position.set((HX0 + HX1) / 2, G + 1.15, 18.45); scene.add(ht);
@@ -1134,10 +1164,98 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var poleM = mat(0x2a2c30, { roughness: 0.6, metalness: 0.4 });   // версия 265: столба нет (слово владельца) - «Свет двор» временно на углу перголы, место уточнить
     // версия 275: «Свет двор» перенесён на гостевой дом
     // версия 279 (владелец: «при вращении модели всегда должны видеть баню, не за деревьями»): деревья, что встали между камерой и баней, прячем
-    var TM = [spruce2M, spruce3M, mapleM1, mapleM2, mapleM3, willowM1, willowM2, willowM3, barkM]; window.SITE_TREES = []; scene.updateMatrixWorld(true);
+    var TM = [spruce2M, spruce3M, mapleM1, mapleM2, mapleM3, willowM1, willowM2, willowM3, barkM]; window.SITE_TM = TM.concat([spruceM]); window.SITE_TREES = []; scene.updateMatrixWorld(true);
     scene.traverse(function (m) { if (m.isMesh && TM.indexOf(m.material) >= 0) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); var wp = m.geometry.boundingSphere.center.clone().applyMatrix4(m.matrixWorld);   /* версия 295: склеенная деталь - центр по её сфере */ SITE_TREES.push({ m: m, p: wp, r: m.geometry.boundingSphere.radius * Math.max(m.scale.x, m.scale.y, m.scale.z) }); } });
     if (window.SITE_GUEST) SITE_TREES.push({ m: SITE_GUEST, p: new THREE.Vector3(12.5, 1, 36.1), r: 4.2 }); if (window.SITE_COOP) SITE_TREES.push({ m: SITE_COOP, p: new THREE.Vector3(-12.3, 0.5, 4.6), r: 3.2 });   // версия 283: гостевой дом и курятник тоже не закрывают баню (слово владельца)
   })();
+
+  // 29.11.2026, версия 367 (владелец: «от дома к елям - юг; правильно ли луна? Прогноз при виде сверху, вид под погоду - сейчас припорошено снегом»).
+  // Стороны света в модели: +x - юг (к елям за воротами), -x - север (озеро), +z - запад (газон к гостевому дому), -z - восток.
+  // Луна и солнце - по настоящему положению на небе (формулы как у SunCalc), погода - из службы модели (Open-Meteo).
+  var ASTRO = (function () {
+    var rad = Math.PI / 180, e = rad * 23.4397, LAT = 53.54 * rad, LW = -27.34 * rad;
+    function days(d) { return d.valueOf() / 864e5 - 0.5 + 2440588 - 2451545; }
+    function ra(l, b) { return Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)); }
+    function dec(l, b) { return Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l)); }
+    function pos(d, r, dc) { var H = rad * (280.16 + 360.9856235 * d) - LW - r; return { az: Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(LAT) - Math.tan(dc) * Math.cos(LAT)), alt: Math.asin(Math.sin(LAT) * Math.sin(dc) + Math.cos(LAT) * Math.cos(dc) * Math.cos(H)) }; }
+    function sun(dt) { var d = days(dt), M = rad * (357.5291 + 0.98560028 * d), L = M + rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + rad * 102.9372 + Math.PI; return pos(d, ra(L, 0), dec(L, 0)); }
+    function moonP(dt) { var d = days(dt), L = rad * (218.316 + 13.176396 * d), M = rad * (134.963 + 13.064993 * d), F = rad * (93.272 + 13.22935 * d), l = L + rad * 6.289 * Math.sin(M), b = rad * 5.128 * Math.sin(F); return pos(d, ra(l, b), dec(l, b)); }
+    // азимут считается от юга к западу: юг = +x, запад = +z
+    function dir(p) { var c = Math.cos(p.alt); return new THREE.Vector3(c * Math.cos(p.az), Math.sin(p.alt), c * Math.sin(p.az)); }
+    var A = { sun: null, moon: null, sunDir: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3(0, 1, 0) };
+    A.update = function () { var q = /[?&]hour=([\d.]+)/.exec(location.search), now = new Date(); if (q) { now.setHours(0, 0, 0, 0); now = new Date(now.valueOf() + (+q[1]) * 3600e3); }
+      A.sun = sun(now); A.moon = moonP(now); A.sunDir.copy(dir(A.sun)); A.moonDir.copy(dir(A.moon)); };
+    A.update(); setInterval(A.update, 60000);
+    return A;
+  })();
+  window.ASTRO = ASTRO;
+
+  var WX = (function () {
+    var W = { data: null, snow: 0, cloud: 0, pr: 0, kind: "" };
+    // снег на газоне - рисуется прямо в текстуре травы (без отдельного слоя - не мерцает издалека): чем глубже снег, тем гуще пятна
+    function r(a) { var x = Math.sin(a * 91.17) * 43758.5453; return x - Math.floor(x); }
+    var gT = window.SITE_GRASS, gC = gT && gT.image, gX = gC && gC.getContext && gC.getContext("2d"), gOrig = null;
+    if (gX) { gOrig = document.createElement("canvas"); gOrig.width = gC.width; gOrig.height = gC.height; gOrig.getContext("2d").drawImage(gC, 0, 0); }
+    function paintSnow(k) { if (!gX) return; var w = gC.width, h = gC.height; gX.globalAlpha = 1; gX.drawImage(gOrig, 0, 0);   /* версия 372 (владелец: «максимально неестественно»): снег белый, из него торчат кончики травы - тонкие тёмные штрихи; чем глубже снег, тем их меньше */
+      if (k <= 0) { gT.needsUpdate = true; return; }
+      gX.globalAlpha = 1; gX.fillStyle = "#e4e9ee"; gX.fillRect(0, 0, w, h);
+      for (var i = 0; i < 3000; i++) { var a = r(i + 0.37); if (a < k * 0.85) continue;   /* при 2 см торчит около половины травинок */
+        var x = r(i) * w, y = r(i + 1.3) * h, ln = 2 + r(i + 2) * 5, an = -1.2 + r(i + 4) * 2.4;
+        gX.strokeStyle = ["#3f5c32", "#4f6b3d", "#5e6f4a", "#6d7660"][i % 4]; gX.globalAlpha = 0.45 + r(i + 6) * 0.45; gX.lineWidth = 1 + r(i + 8);
+        gX.beginPath(); gX.moveTo(x, y); gX.lineTo(x + Math.sin(an) * ln * 0.5, y - Math.cos(an) * ln); gX.stroke(); }
+      gX.globalAlpha = 1; gT.needsUpdate = true; }
+    // версия 373 (владелец: «дорога тоже припорошена должна быть»): гравий под снегом - белый, камешки проступают чаще, чем трава
+    var vT = window.SITE_GRAVEL, vC = vT && vT.image, vX = vC && vC.getContext && vC.getContext("2d"), vOrig = null;
+    if (vX) { vOrig = document.createElement("canvas"); vOrig.width = vC.width; vOrig.height = vC.height; vOrig.getContext("2d").drawImage(vC, 0, 0); }
+    function paintRoad(k) { if (!vX) return; var w = vC.width, h = vC.height; vX.globalAlpha = 1; vX.drawImage(vOrig, 0, 0);
+      if (k > 0) { vX.fillStyle = "#dfe4e9"; vX.fillRect(0, 0, w, h);
+        for (var i = 0; i < 1400; i++) { if (r(i + 0.61) < k * 0.7) continue; vX.fillStyle = ["#8f8270", "#7a6f60", "#a89a86", "#6d655a"][i % 4]; vX.globalAlpha = 0.5 + r(i + 7) * 0.5; var sz = 1 + r(i + 3) * 2; vX.fillRect(r(i) * w, r(i + 1.9) * h, sz, sz); } }
+      vX.globalAlpha = 1; scene.traverse(function (o) { if (o.isMesh && o.material && o.material.map && o.material.map.image === vC) o.material.map.needsUpdate = true; }); }   /* копии текстуры дороги тоже обновить */
+    var far = null; scene.children.forEach(function (o) { if (o.isMesh && o.geometry && o.geometry.parameters && o.geometry.parameters.width === 600) far = o; });
+    // кровли и деревья чуть белеют от снега
+    var roofs = [], trees = [], seen = new Set(), ROOFHEX = { "2b2e33": 1, "5c1c20": 1, "45484d": 1 }, GREENHEX = { "3e4a2c": 1 };
+    scene.traverse(function (o) { if (!o.isMesh || !o.material || seen.has(o.material) || !o.material.color) return; seen.add(o.material);
+      var hx = o.material.color.getHexString(); if (ROOFHEX[hx]) roofs.push({ m: o.material, base: o.material.color.clone() }); if (GREENHEX[hx]) trees.push({ m: o.material, base: o.material.color.clone() }); });
+    (window.SITE_TM || []).forEach(function (m) { trees.push({ m: m, base: m.color.clone() }); });
+    if (far) far.userData.base = far.material.color.clone();
+    var SNOWC = new THREE.Color(0xdfe5ec), tmp = new THREE.Color();
+    // осадки - снежинки или капли вокруг камеры
+    var N = 2200, pg = new THREE.BufferGeometry(), pa = new Float32Array(N * 3); for (var k = 0; k < N; k++) { pa[k * 3] = (r(k) - 0.5) * 60; pa[k * 3 + 1] = r(k + 0.7) * 26 - 3; pa[k * 3 + 2] = (r(k + 1.9) - 0.5) * 60; }
+    pg.setAttribute("position", new THREE.BufferAttribute(pa, 3)); pg.setDrawRange(0, 0);
+    var dc = document.createElement("canvas"); dc.width = dc.height = 32; var dg = dc.getContext("2d"), grd = dg.createRadialGradient(16, 16, 0, 16, 16, 16); grd.addColorStop(0, "rgba(255,255,255,1)"); grd.addColorStop(0.5, "rgba(255,255,255,.8)"); grd.addColorStop(1, "rgba(255,255,255,0)"); dg.fillStyle = grd; dg.fillRect(0, 0, 32, 32);
+    var pm = new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, map: new THREE.CanvasTexture(dc), transparent: true, opacity: 0.9, depthWrite: false, fog: false });   // круглые снежинки
+    var pts = new THREE.Points(pg, pm); pts.raycast = function () {}; pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+    W.set = function (d) {
+      W.data = d || null; d = d || {};
+      var depth = Math.max(0, d.snowDepth || 0), sf = d.snowfall || 0;
+      W.snow = depth >= 0.005 ? Math.min(1, 0.32 + depth / 0.12) : (sf > 0 ? 0.25 : 0);   // 2 см - «припорошено», от 10 см - белым-бело
+      W.cloud = Math.max(0, Math.min(1, (d.cloud || 0) / 100));
+      var snowing = sf > 0 || [71, 73, 75, 77, 85, 86].indexOf(d.code) >= 0, raining = (d.rain || 0) > 0 || [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].indexOf(d.code) >= 0;
+      W.kind = snowing ? "snow" : raining ? "rain" : ""; W.pr = W.kind ? Math.min(1, 0.3 + (d.precip || 0) / 3) : 0;
+      if (/[?&]wx=snow/.test(location.search)) { W.kind = "snow"; W.pr = 0.8; } if (/[?&]wx=rain/.test(location.search)) { W.kind = "rain"; W.pr = 0.8; }   // для проверки
+      var qd = /[?&]snow=([\d.]+)/.exec(location.search); if (qd) W.snow = +qd[1];
+      var qc = /[?&]cloud=([\d.]+)/.exec(location.search); if (qc) W.cloud = +qc[1];
+      var k = W.snow;
+      if (k !== W.painted) { W.painted = k; paintSnow(k); paintRoad(k); }
+      roofs.forEach(function (q) { q.m.color.copy(q.base).lerp(SNOWC, Math.min(0.85, k * 1.1)); });
+      trees.forEach(function (q) { q.m.color.copy(q.base).lerp(SNOWC, k * 0.28); });
+      if (window.SITE_HEDGE) SITE_HEDGE.emissive.setRGB(0.09, 0.1, 0.11).multiplyScalar(k);
+      if (window.SKY) SKY.update();   // небо серее при облаках
+      if (far) far.material.color.copy(far.userData.base).lerp(tmp.set(0x8d949b), k * 0.8);
+      pm.color.set(W.kind === "rain" ? 0x9fb3c8 : 0xffffff); pm.size = W.kind === "rain" ? 0.07 : 0.16;
+      pg.setDrawRange(0, Math.round(N * W.pr));
+    };
+    W.tick = function (dt, outside) {
+      pts.visible = outside && W.pr > 0; if (!pts.visible) return;
+      pts.position.set(camera.position.x, 0, camera.position.z);
+      var a = pg.attributes.position.array, n = Math.round(N * W.pr), v = W.kind === "rain" ? 9 : 1.1, t = performance.now() / 1000;
+      for (var k = 0; k < n; k++) { var y = a[k * 3 + 1] - v * dt * (0.8 + (k % 7) / 14); if (y < -3) y += 26; a[k * 3 + 1] = y; if (W.kind !== "rain") a[k * 3] += Math.sin(t + k) * 0.004; }
+      pg.attributes.position.needsUpdate = true;
+    };
+    if (/[?&](wx|snow|cloud)=/.test(location.search)) setTimeout(function () { W.set(W.data || {}); }, 50);
+    return W;
+  })();
+  window.WX = WX;
   scene.add(roofG);
   function roofY(x) { return 4.0 - Math.abs(x - RIDGE) * TAN; }                        // низ кровли
   [-1, 1].forEach(function (sd) {                                                      // два ската, свес 0,8 м
@@ -1896,8 +2014,8 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   var current = null, prevRoom = null;                     // id комнаты или null (весь дом)
   // версия 202 (владелец: «открывай всегда со старта этот ракурс… из комнаты кнопка вернуться в него; «Весь дом» - общий вид, как сейчас»):
   // план - сверху, без крыши, комнаты как на снимке (терраса слева, спальня справа внизу); общий вид - прежний ракурс с крышей
-  var PLAN = { yaw: Math.PI / 2, pitch: 1.45, dist: 19 }, OVER = { yaw: 0.75, pitch: 0.34, dist: 19 }, plan = true;
-  var orbit = { yaw: PLAN.yaw, pitch: PLAN.pitch, dist: PLAN.dist };
+  var PLAN = { yaw: Math.PI / 2, pitch: 1.45, dist: 19 }, OVER = { yaw: 0.75, pitch: 0.34, dist: 19 }, plan = false;   /* версия 381 (владелец): старт - общий вид, как по кнопке «Весь дом» */
+  var orbit = { yaw: OVER.yaw, pitch: OVER.pitch, dist: OVER.dist }; if (window.ASTRO && ASTRO.moon && ASTRO.moon.alt > 0 && SKY.dayF < 0.3 && WX.cloud < 0.7) orbit.yaw = -ASTRO.moon.az - Math.PI / 2; window.__cam = camera; window.__orbit = orbit; window.__sc = scene;   // для проверки
   var look = { yaw: 0, pitch: -0.08, fov: 78 };   // угол обзора по короткой стороне экрана
   // three.js считает угол по вертикали; на телефоне стоя пересчитываем, чтобы ширина кадра не сужалась
   function vfov(f) { if (W >= Hh) return f; return Math.min(132, 2 * Math.atan(Math.tan(f * Math.PI / 360) * Hh / W) * 180 / Math.PI); }
@@ -1966,7 +2084,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   }
   function leave(toPlan) {   // версия 202: toPlan - на план сверху без крыши, иначе - общий вид с крышей
     if (anim) return; if (!current && plan === !!toPlan) return;
-    closeSheet(); current = null; plan = !!toPlan; var o = plan ? PLAN : OVER; orbit.yaw = o.yaw; orbit.pitch = o.pitch; orbit.dist = o.dist;
+    closeSheet(); current = null; plan = !!toPlan; var o = plan ? PLAN : OVER; orbit.yaw = o.yaw; if (!plan && window.ASTRO && ASTRO.moon && ASTRO.moon.alt > 0 && SKY.dayF < 0.3 && WX.cloud < 0.7) orbit.yaw = -ASTRO.moon.az - Math.PI / 2;   /* версия 368 (владелец: «луна должна быть живая, как была, когда входишь в модель»): ночью «Весь дом» открывается видом на луну - она на своём месте и в кадре */ orbit.pitch = o.pitch; orbit.dist = o.dist;
     roofOn = !plan; roofG.visible = roofOn;
     ceilings.forEach(function (c) { c.visible = false; });
     fly(orbitPose()); ui();
@@ -2160,8 +2278,12 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var grp = d && d.type === "group" ? d : null; if (grp) { if (LIVE.on && !grp.members.every(canCtl)) { if (LIVE.control[grp.members[0].srvId] && !LIVE.authed) openSheet(grp.members[0].id); return; } d = grp.members[0]; }
     if (!d || (d.type !== "cct" && d.type !== "dim") || d.onoff) return;   // версия 278: у «Свет двор» удержание яркость не меняет
     if (!grp && LIVE.on && !canCtl(d)) {   /* версия 216: в образце яркость меняется на экране */ if (LIVE.control[d.srvId] && !LIVE.authed) openSheet(d.id); return; }
-    var dir = !d.on ? 1 : d.dimDir || (d.bri >= 60 ? -1 : 1);
-    if (!d.on) { d.on = true; d.bri = 1; }
+    if (!d.on) {   /* версия 366 (слово владельца): удержание выключенного света - включить на 1 %, без разгона; следующее удержание - ярче */
+      var all1 = grp ? grp.members : [d], tip1 = $("dimtip"); if (dim && dim.t) clearInterval(dim.t); dim = null;
+      all1.forEach(function (m, k) { m.on = true; m.bri = 1; m.dimDir = 1; if (LIVE.on) setTimeout(function () { send(m, { level: 1 }, "level", 1); }, k * 180); });
+      tip1.hidden = false; tip1.textContent = (grp ? grp.name : d.name) + " · 1 %"; setTimeout(function () { if (!dim) tip1.hidden = true; }, 1300); ui(); return;
+    }
+    var dir = d.dimDir || (d.bri >= 60 ? -1 : 1);
     var all = grp ? grp.members : [d]; all.forEach(function (m) { m.dimming = true; if (m !== d) { m.on = true; m.bri = d.bri; } });
     if (dim && dim.t) clearInterval(dim.t);   /* версия 217: прежнее удержание не должно шагать дальше */
     var me = dim = { d: d, all: all, name: grp ? grp.name : d.name, dir: dir, sent: 0 }; d.dimming = true;
@@ -2395,6 +2517,45 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       if (LIVE.on) setTimeout(function () { send(d, { level: q.lv }, "level", q.lv); }, k * 180); });
     tip(todo.length ? "Свет выключен: " + AP.off.length + (AP.dim1.length ? ", на 1 %: " + AP.dim1.length : "") : "Нет прав на управление — ничего не выключено", !todo.length, 2400);
   }
+  // версия 367: погода - значок на плане и в общем виде, касание - прогноз на 12 часов и 5 дней (Open-Meteo через службу модели)
+  function wxIcon(code, day) {
+    var sun = '<circle cx="12" cy="12" r="4.2" fill="#ffc94a"/><g stroke="#ffc94a" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"/></g>';
+    var moonI = '<path d="M15.5 4.5a7.5 7.5 0 1 0 4 12.8A6.2 6.2 0 0 1 15.5 4.5z" fill="#dfe6f3"/>';
+    var cloud = function (c, x, y) { return '<path transform="translate(' + (x || 0) + ' ' + (y || 0) + ')" d="M7 18h10.5a3.8 3.8 0 0 0 .3-7.6A5.2 5.2 0 0 0 7.8 9.3 4.4 4.4 0 0 0 7 18z" fill="' + (c || "#c9d1dc") + '"/>'; };
+    var small = function (o) { return '<g transform="translate(-4 -4) scale(.75)">' + o + '</g>'; };
+    var drops = '<g stroke="#6fb0ff" stroke-width="1.6" stroke-linecap="round"><path d="M8.5 20.2l-1 2.3M12.5 20.2l-1 2.3M16.5 20.2l-1 2.3"/></g>';
+    var flakes = '<g fill="#ffffff"><circle cx="8" cy="21.3" r="1.2"/><circle cx="12.3" cy="22.3" r="1.2"/><circle cx="16.5" cy="21.3" r="1.2"/></g>';
+    var bolt = '<path d="M12.5 17.5l-2.5 4h2.4l-1.2 3 3.6-4.6h-2.4l1.3-2.4z" fill="#ffd34d"/>';
+    var body, c = +code, lum = day ? sun : moonI;
+    if (c === 0) body = lum;
+    else if (c === 1 || c === 2) body = small(lum) + cloud("#d7dde6", 1, 1);
+    else if (c === 3) body = cloud("#aab4c2", -2, -2) + cloud("#c9d1dc", 1, 0);
+    else if (c === 45 || c === 48) body = cloud("#b7c0cc", 0, -3) + '<g stroke="#b7c0cc" stroke-width="1.6" stroke-linecap="round"><path d="M5 19h14M7 22h10"/></g>';
+    else if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) body = cloud("#aab4c2", 0, -3) + drops;
+    else if ((c >= 71 && c <= 77) || c === 85 || c === 86) body = cloud("#c9d1dc", 0, -3) + flakes;
+    else if (c >= 95) body = cloud("#8f9aa8", 0, -3) + bolt;
+    else body = cloud("#c9d1dc", 0, 0);
+    return '<svg viewBox="0 0 24 25" aria-hidden="true">' + body + '</svg>';
+  }
+  var WXNAME = { 0: "ясно", 1: "почти ясно", 2: "переменная облачность", 3: "пасмурно", 45: "туман", 48: "туман с изморозью", 51: "морось", 53: "морось", 55: "сильная морось", 56: "ледяная морось", 57: "ледяная морось", 61: "небольшой дождь", 63: "дождь", 65: "сильный дождь", 66: "ледяной дождь", 67: "ледяной дождь", 71: "небольшой снег", 73: "снег", 75: "сильный снег", 77: "снежная крупа", 80: "ливень", 81: "ливень", 82: "сильный ливень", 85: "снегопад", 86: "сильный снегопад", 95: "гроза", 96: "гроза с градом", 99: "гроза с градом" };
+  function wxT(t) { if (typeof t !== "number") return "—"; var v = Math.round(t); return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v) + "°"; }
+  function wxDraw() {
+    var w = LIVE.wx; if (!w) return;
+    $("wxbtn").innerHTML = wxIcon(w.code, w.isDay) + "<span>" + wxT(w.t) + "</span>";
+    $("wxbtn").setAttribute("aria-label", "Погода: " + wxT(w.t) + ", " + (WXNAME[w.code] || ""));
+    if ($("wxp").hidden) return;
+    var dn = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"], h = "";
+    h += '<div class="now">' + wxIcon(w.code, w.isDay) + '<div><b>' + wxT(w.t) + '</b><small>' + (WXNAME[w.code] || "") + (typeof w.feels === "number" ? " · ощущается " + wxT(w.feels) : "") + '</small></div></div>';
+    var meta = []; if (typeof w.wind === "number") meta.push("ветер " + Math.round(w.wind / 3.6) + " м/с"); if (typeof w.hum === "number") meta.push("влажность " + w.hum + " %"); if (w.snowDepth > 0.004) meta.push("снег " + Math.round(w.snowDepth * 100) + " см");
+    h += '<div class="meta">' + meta.join(" · ") + '</div>';
+    h += '<div class="hrs">' + (w.hours || []).slice(1).map(function (x) { return '<div class="hr"><span>' + x.h + '</span>' + wxIcon(x.c, x.d) + '<b>' + wxT(x.t) + '</b></div>'; }).join("") + '</div>';
+    (w.days || []).forEach(function (x, i) { var d = new Date(x.d + "T12:00"); h += '<div class="dy"><span>' + (i === 0 ? "Сегодня" : i === 1 ? "Завтра" : dn[d.getDay()] + ", " + d.getDate()) + '</span>' + wxIcon(x.c, 1) + '<span class="tt">' + wxT(x.max) + '<i>' + wxT(x.min) + '</i></span></div>'; });
+    var age = Math.round((Date.now() - w.at) / 60000);
+    h += '<div class="src">Open-Meteo · обновлено ' + (age < 1 ? "только что" : age + " мин назад") + '</div>';
+    $("wxp").innerHTML = h;
+  }
+  $("wxbtn").addEventListener("click", function (e) { e.stopPropagation(); $("wxp").hidden = !$("wxp").hidden; wxDraw(); });
+  canvas.addEventListener("pointerdown", function () { if (!$("wxp").hidden) $("wxp").hidden = true; });
   $("nowbtn").addEventListener("click", function () { closeSheet(); NOW.open = true; NOW.sel = null; NOW.html = ""; ui(); });
   $("now2").addEventListener("click", function () { closeSheet(); NOW.open = true; NOW.sel = null; NOW.html = ""; ui(); });   // версия 340
   $("hnow").addEventListener("click", function (e) {
@@ -2480,10 +2641,10 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   }
   function ui() {
     drawHood();   // версия 201
-    if (NOW) { drawNow(); $("nowbtn").hidden = !!current || NOW.open || !$("sheet").hidden; $("now2").hidden = !current || NOW.open; $("nowdim").classList.toggle("on", !!NOW.open); }   // версия 320, 340
+    if (NOW) { drawNow(); $("nowbtn").hidden = !!current || NOW.open || !$("sheet").hidden; $("wxbtn").hidden = !!current || NOW.open || !$("sheet").hidden || !LIVE.wx; if ($("wxbtn").hidden) $("wxp").hidden = true; $("now2").hidden = !current || NOW.open; $("nowdim").classList.toggle("on", !!NOW.open); }   // версия 320, 340
     drawAtv();   // версия 231
     $("where").textContent = current ? ROOMS[current].name : plan ? "План" : "Весь дом"; document.querySelector(".top").classList.toggle("inroom", !!current);   /* версия 227 */
-    $("back").hidden = !current && !plan; $("plan").hidden = !current && plan; $("plan2").hidden = !current || !!(NOW && NOW.open);   // версия 202, 206
+    $("back").hidden = !current && !plan; $("plan").hidden = true;   /* версия 381 (владелец): кнопка «План» в шапке не нужна */ $("plan2").hidden = !current || !!(NOW && NOW.open);   // версия 202, 206
     var hk = current || (plan ? "plan" : "house"); if (hk !== HINT.key) { HINT.key = hk; var hn = hintSeen(hk); HINT.show = hn < 3; if (hn < 3) hintSeen(hk, hn + 1); }   /* версия 319: своя подсказка у каждого вида, первые три раза; дальше - по значку «?» */
     var hintEl = $("hint"), hintTx = HINT.show ? (HINTS[hk] || HINTS.room) : "";
     if (!current && LIVE.on && LIVE.co2) hintTx = "CO₂ в доме " + LIVE.co2 + " ppm" + (hintTx ? ". " + hintTx : "");
@@ -2915,7 +3076,9 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   frame.hgC = new THREE.Color(); frame.hgOff = new THREE.Color(0x4a4640);
   function frame(now) {
     if (window.SITE_TREES) { var tc = camera.position, tdx = CENTER.x - tc.x, tdy = CENTER.y - tc.y, tdz = CENTER.z - tc.z, tl2 = tdx * tdx + tdy * tdy + tdz * tdz;   // версия 279: деревья не закрывают баню
-      for (var ti = 0; ti < SITE_TREES.length; ti++) { var T0 = SITE_TREES[ti], hide = false; if (!current) { var px = T0.p.x - tc.x, py = T0.p.y - tc.y, pz = T0.p.z - tc.z, tt = (px * tdx + py * tdy + pz * tdz) / tl2; if (tt < 1) { if (tt < 0) tt = 0;   /* версия 344 (снимки владельца с iPhone: полосы и плашки во весь экран): дерево рядом с камерой или чуть позади неё тоже прячем - на телефоне камера при вращении проходит вплотную к ёлкам и клёнам */ var qx = px - tdx * tt, qy = py - tdy * tt, qz = pz - tdz * tt; hide = Math.sqrt(qx * qx + qy * qy + qz * qz) < T0.r + 6.5; } } if (T0.m.visible === hide) T0.m.visible = !hide; } }
+      for (var ti = 0; ti < SITE_TREES.length; ti++) { var T0 = SITE_TREES[ti], hide = false; if (!current) { var px = T0.p.x - tc.x, py = T0.p.y - tc.y, pz = T0.p.z - tc.z, tt = (px * tdx + py * tdy + pz * tdz) / tl2; if (tt < 1) { if (tt < 0) tt = 0;   /* версия 344 (снимки владельца с iPhone: полосы и плашки во весь экран): дерево рядом с камерой или чуть позади неё тоже прячем - на телефоне камера при вращении проходит вплотную к ёлкам и клёнам */ var qx = px - tdx * tt, qy = py - tdy * tt, qz = pz - tdz * tt; hide = Math.sqrt(qx * qx + qy * qy + qz * qz) < T0.r + 6.5; } }
+        if (T0.ex === undefined && (T0.m === window.SITE_COOP || T0.m === window.SITE_GUEST)) { T0.ex = []; var ev = new THREE.Vector3(); scene.traverse(function (o) { if ((o.isMesh || o.isSprite) && o.userData && o.userData.dev) { var pp = o, inside = false; while (pp) { if (pp === T0.m) { inside = true; break; } pp = pp.parent; } if (inside) return; o.getWorldPosition(ev); if (Math.hypot(ev.x - T0.p.x, ev.z - T0.p.z) < T0.r + 1) T0.ex.push(o); } }); }   /* версия 374 (снимок владельца: точка в озере): светильники курятника и гостевого дома прячутся вместе с домиком */
+        if (T0.m.visible === hide) { T0.m.visible = !hide; if (T0.ex) for (var tj = 0; tj < T0.ex.length; tj++) T0.ex[tj].visible = !hide; } } }
     if (!current && !anim) { var rz = orbit.pitch < 0.7 ? "side" : orbit.pitch > 0.95 ? "top" : roofZone; if (rz !== roofZone) { if (roofZone) { roofOn = rz === "side"; roofG.visible = roofOn; ui(); } roofZone = rz; } }   // версия 271 (слово владельца): опустили взгляд вбок - крыша надевается, сверху - снимается; кнопка «Снять/Надеть крышу» работает до следующего перехода
     if (current === "terrace") { var vs = viewSide(); if (vs !== sideNow) { sideNow = vs; $("chips").scrollLeft = 0; chipsTouchT = 0; ui(); } } else sideNow = null;   // версия 270: кнопки следуют за взглядом
     if (WIDE() && current && NEIGH[current] && current !== "terrace") { var fr = focusRoom(); if (fr !== focNow) { focNow = fr; ui(); var fe = document.querySelector("#chips .grp.foc"); if (fe && Date.now() - chipsTouchT > 900 && fe.scrollIntoView) fe.scrollIntoView({ block: "nearest", behavior: "smooth" }); } }   // версия 320: подсветка группы, на которую смотрят
@@ -2951,8 +3114,14 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     for (var wi = 0; wi < WASH.length; wi++) { var wq = WASH[wi], wt = wq.d.on ? wq.k * Math.max(0.12, (wq.d.bri || 0) / 100) : 0; wq.mt.opacity += (wt - wq.mt.opacity) * Math.min(1, dt * 6); var wv = wq.mt.opacity > 0.004; if (wq.ms[0].visible !== wv) for (var wj = 0; wj < wq.ms.length; wj++) wq.ms[wj].visible = wv; }   // версия 329: полоса света на стене под лентами
     var outside = !current || current === "terrace" || current === "yard" || current === "coop", skK = Math.min(1, dt * 2.5);   // версия 324
     SKY.grp.position.copy(camera.position); scene.fog.color.lerp(SKY.hor, skK);
-    SKY.moon.position.y += (90 * Math.tan((10 - Math.max(0, Math.min(1, (camera.position.y - 2) / 8)) * 12.7) * Math.PI / 180) - SKY.moon.position.y) * skK;   /* луна: с земли - на 10 градусов над горизонтом, с высоты общего вида - у дальнего края земли, чтобы оставалась в кадре */
-    moon.color.lerp(outside ? SKY.sunC : SKY_IN.sun, skK); moon.intensity += ((outside ? SKY.sunI : 0.38 * Math.min(1, (frame.litPrev || 0) / 1.2)) - moon.intensity) * skK;   /* версия 329: внутри дома направленный свет есть, только пока в комнате что-то горит - иначе он давал отблески на стенах при выключенном свете */
+    var hiK = Math.max(0, Math.min(1, (camera.position.y - 2) / 8)), mAlt = ASTRO.moon ? ASTRO.moon.alt * 180 / Math.PI : 10, mShow = Math.min(Math.max(mAlt, 2), 58);   /* версия 369 (видео владельца: крутит дом низко, луна на настоящей высоте 53 градуса уходила выше кадра): на плане и в общем виде высота подстраивается под кадр - чуть ниже кнопок, направление настоящее */ if (!current) { camera.getWorldDirection(frame.cdir || (frame.cdir = new THREE.Vector3())); mShow = Math.max(-6, Math.asin(Math.max(-1, Math.min(1, frame.cdir.y))) * 180 / Math.PI + camera.fov / 2 - 3.5); }   /* слово владельца: «плавать сверху» - у верха кадра */   /* версия 367: луна по настоящему положению - азимут точный; с земли и высота точная (до 58 градусов), с высоты общего вида - у дальнего края земли, чтобы оставалась в кадре */
+    if (ASTRO.moon) { SKY.moon.position.x = 90.7 * Math.cos(ASTRO.moon.az); SKY.moon.position.z = 90.7 * Math.sin(ASTRO.moon.az); }
+    SKY.moon.position.y += (90.7 * Math.tan(mShow * Math.PI / 180) - SKY.moon.position.y) * skK;
+    SKY.moon.material.opacity = Math.min(SKY.moonBase, Math.max(0, Math.min(1, (mAlt + 2) / 4)) * (1 - 0.92 * WX.cloud));   /* луна под горизонтом или за тучами не видна */
+    SKY.stars.material.opacity = Math.min(SKY.starBase, 0.9 * (1 - 0.95 * WX.cloud));
+    if (outside) { var ld = SKY.dayF > 0.3 ? ASTRO.sunDir : ASTRO.moonDir, ly = Math.max(0.35, ld.y); moon.position.set(ld.x * 20, ly * 20, ld.z * 20); } else moon.position.set(-5, 9, 12);   /* версия 367: на улице свет - от солнца днём и от луны ночью, с их сторон */
+    WX.tick(dt, outside);   /* луна: с земли - на 10 градусов над горизонтом, с высоты общего вида - у дальнего края земли, чтобы оставалась в кадре */
+    moon.color.lerp(outside ? SKY.sunC : SKY_IN.sun, skK); moon.intensity += ((outside ? SKY.sunI * (SKY.dayF > 0.3 ? 1 - 0.55 * WX.cloud : (ASTRO.moon && ASTRO.moon.alt > 0 ? 1 - 0.8 * WX.cloud : 0.35)) : 0.38 * Math.min(1, (frame.litPrev || 0) / 1.2)) - moon.intensity) * skK;   /* версия 329: внутри дома направленный свет есть, только пока в комнате что-то горит - иначе он давал отблески на стенах при выключенном свете */
     hemi.color.lerp(outside ? SKY.hemiS : SKY_IN.hs, skK); hemi.groundColor.lerp(outside ? SKY.hemiG : frame.hgC.copy(frame.hgOff).lerp(SKY_IN.hg, Math.min(1, (frame.litPrev || 0) / 1.2)), skK);   /* версия 333 (владелец: «менее контрастно стало»): без света общий свет снизу темнее - потолок и тени глубже, картинка не плоская */
     hemi.intensity += (((current ? (outside ? 0.32 : 0.34 /* версия 333 */ - 0.02 * Math.min(1, (frame.litPrev || 0) / 1.2)) : 0.62) * (outside ? SKY.hemiK : 1) + (outside ? 0.3 * SKY.dayF : 0)) - hemi.intensity) * Math.min(1, dt * 3);   /* версия 52: в комнате общий фон тише - яркость светильников видна */
     Object.keys(ROOMS).forEach(function (id) { ROOMS[id].glowA = 0; });
@@ -3026,14 +3195,14 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     requestAnimationFrame(frame);
   }
   ui(); requestAnimationFrame(frame);
-  roofOn = false; roofG.visible = false; ui();   // версия 202: старт - план без крыши
+  roofOn = true; roofG.visible = true; ui();   // версия 381: старт - общий вид с крышей (было: план без крыши, версия 202)
   (function () { var m = /[?&]room=([a-z]+)/.exec(location.search); if (m && ROOMS[m[1]]) setTimeout(function () { enter(m[1]); }, 400); })();   // ?room=sauna - сразу в комнату (для проверки)
 
   // ---------------------------------------------------------------- живое состояние с шины (только просмотр)
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 364"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 381"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
@@ -3083,7 +3252,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function pull() {
     fetch("api/state", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (st) {
       if (!LIVE.on) { LIVE.on = true; DEV.forEach(function (d) { if (d.type === "cct" || d.type === "dim") d.on = false; if (d.type === "cur" && !d.drape) d.open = 0; }); }
-      LIVE.ok = !!st.busOk; LIVE.tvScreen = st.tvScreen || null; LIVE.avr = st.avr || null; LIVE.fails = 0; LIVE.authed = !!st.authed; LIVE.me = st.me || null; LIVE.meAt = Date.now(); guestDraw(); LIVE.musicCtl = !!st.musicControl; if (!(LIVE.atvPend && Date.now() - LIVE.atvPend < 6000)) LIVE.atv = st.atv || null; LIVE.atvCtl = !!st.atvControl;
+      LIVE.ok = !!st.busOk; LIVE.tvScreen = st.tvScreen || null; LIVE.avr = st.avr || null; if (st.weather && (!LIVE.wx || LIVE.wx.at !== st.weather.at)) { LIVE.wx = st.weather; WX.set(st.weather); wxDraw(); } LIVE.fails = 0; LIVE.authed = !!st.authed; LIVE.me = st.me || null; LIVE.meAt = Date.now(); guestDraw(); LIVE.musicCtl = !!st.musicControl; if (!(LIVE.atvPend && Date.now() - LIVE.atvPend < 6000)) LIVE.atv = st.atv || null; LIVE.atvCtl = !!st.atvControl;
       var Mn = st.music; if (Mn && LIVE.mPend) { if (Mn.station === LIVE.mPend.name) LIVE.mPend = null; else if (Date.now() - LIVE.mPend.t > 8000) { LIVE.mPend = null; if (open && open.id === "music") showMsg("Плеер не переключил станцию — попробуйте ещё раз"); } else { Mn.station = LIVE.mPend.name; Mn.song = ""; Mn.playback = "play"; } }
       if (Mn && LIVE.mPlayT && Date.now() - LIVE.mPlayT < 3000 && LIVE.music) Mn.playback = LIVE.music.playback;   // плей/пауза: 3 с держим нажатое
       LIVE.music = Mn;
@@ -3133,7 +3302,13 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   })();
 })();
 </script>
-
+<script>(function () { var b = document.getElementById("wxbtn"), l = document.getElementById("live"); if (b && l && l.parentNode) l.parentNode.insertBefore(b, l.nextSibling); })();</script>
+<style>
+#live { display:none !important; }
+.top .wxbtn { position:static; pointer-events:auto; padding:2px 10px 2px 4px; font-size:14px; }
+.top .wxbtn svg { width:24px; height:24px; }
+.wxp { left:auto !important; right:var(--gut-r); top:52px !important; }
+</style>
 <div class="viewonly">Живые данные дома · нажатия меняют только картинку</div>
 <a class="nowbtn want" id="wantbtn" href="https://hdl.by/umnyj-dom/#zayavka" target="_blank" rel="noopener" hidden>Хочу так же ›</a>
 <script>(function () { var n = document.getElementById("nowbtn"), w = document.getElementById("wantbtn"); if (!n || !w) return; n.parentNode.insertBefore(w, n);
@@ -3152,7 +3327,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
 <div class="help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="help-in">
   <h2 id="helpT">Как пользоваться</h2>
   <p class="wall"><b>Ходим сквозь стены.</b> Коснитесь стены, и вы окажетесь в комнате за ней. Так задумано: хозяин знает, что у него за стеной, и ему не нужно искать дверь. Так меньше лишних касаний.</p>
-  <p><b>Войти в комнату:</b> коснитесь её на плане или стены дома.</p>
+  <p><b>Войти в комнату:</b> коснитесь стены дома — окажетесь в комнате за ней.</p>
   <p><b>Осмотреться:</b> ведите пальцем по экрану. <b>Подойти ближе:</b> коснитесь пола.</p>
   <p><b>Свет:</b> коснитесь светильника или потолка, свет включится или выключится. Держите палец, и меняется яркость.</p>
   <p><b>Остальное</b> (тёплый пол, вытяжки, телевизор, ворота): коснитесь самого устройства или его кнопки внизу.</p>
