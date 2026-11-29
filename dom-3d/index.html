@@ -355,6 +355,13 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border-radius: 
 
   <div class="musp" id="hpp" hidden><div class="mh"><span>Тепловой насос</span><button id="hpp-x" type="button">Свернуть ⌄</button></div><iframe id="hpp-f" title="Тепловой насос"></iframe></div>   <!-- версия 301 -->
   <div class="musp" id="musp" hidden><div class="mh"><span>Музыка · терраса</span><button id="musp-x" type="button">Свернуть ⌄</button></div><iframe id="musp-f" title="Плеер террасы"></iframe></div>   <!-- версия 297 -->
+  <div class="sheet" id="gsheet" hidden>   <!-- версия 382: «Вся гостиная» - один ползунок на все светильники гостиной, кроме антресоли -->
+    <div class="sheet-head"><h2 id="g-name">Гостиная и кухня<small>Гостиная и кухня, без антресоли</small></h2>
+      <button class="sw" id="g-sw" type="button" role="switch" aria-checked="false" aria-label="Включить"></button><button class="x" id="g-x" type="button" aria-label="Закрыть">×</button></div>
+    <div class="row"><label for="g-bri">Яркость <b id="g-v">0 %</b></label><input id="g-bri" type="range" min="1" max="100" step="1"></div>
+    <div class="row"><label for="g-cct">Оттенок белого <b id="g-k">3000 K</b></label><input id="g-cct" type="range" min="2800" max="6000" step="100"></div>
+    <div class="row-msg" id="g-msg" hidden></div>
+  </div>
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-head">
       <h2 id="s-name">—<small id="s-room"></small></h2>
@@ -414,6 +421,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function put(id, o, ms) { var c = OV[id] && OV[id].until > Date.now() ? OV[id].v : {}; for (var k in o) c[k] = o[k]; OV[id] = { v: c, until: Date.now() + (ms || HOLD) }; }
   function cmd(b) {
     var id = b.id, now = Date.now(); if (!id) return;
+    if (id === "zona-gost") { ["nad-divanom", "centr-pravyj", "centr-levyj", "trek-centr", "kuhnya-tochki-steny", "kuhnya-tochki-centr"].forEach(function (x) { cmd({ id: x, level: b.level, k: b.k }); }); }   /* 29.11.2026: зона 2 «Гостиная и кухня» - на сайте меняет картинку всех шести */
     if (b.level != null) put(id, { level: b.level });
     if (b.speed != null) put(id, { level: b.speed });
     if (b.white != null) put(id, { level: b.white ? 100 : 0 });
@@ -565,6 +573,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   var byId = {}; DEV.forEach(function (d) { byId[d.id] = d; });
   // версия 78: касание потолка террасы - все три подсветки вместе, удержание - их яркость вместе
   byId.terraceAll = { id: "terraceAll", type: "group", name: "Подсветка террасы", members: [byId.d2, byId.d64, byId.d1] };
+  byId.livingAll = { id: "livingAll", type: "group", name: "Гостиная и кухня", room: "living", zone: "zona-gost", members: [byId.d15, byId.d16, byId.d17, byId.d20, byId.d10, byId.d11] };   /* версия 384: и кухня (слово владельца) */   /* версия 382 (владелец 29.11.2026): весь свет гостиной, кроме антресоли, одним ползунком */
   // версия 9: живой режим - страницу раздаёт служба model-server.mjs на домашнем компьютере, состояние берётся с шины (только просмотр)
   // версия 10: управление светом, который разрешила служба (model-control.json), после ввода кода
   var LIVE = { pends: {}, snap: true, on: false, ok: false, co2: null, fails: 0, control: {}, authed: false, busy: false, pend: null };
@@ -2115,7 +2124,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function up(e) {
     var had = ptrs[e.pointerId]; delete ptrs[e.pointerId]; clearTimeout(holdT);
     if (dim) { endDim(); if (Object.keys(ptrs).length < 2) pinch0 = 0; return; }
-    if (had && moved < 8 && !anim && (!$("sheet").hidden || !$("musp").hidden || !$("hpp").hidden || !$("hnow").hidden)) {   /* версия 289: пульт Apple TV тоже сворачивается от любого касания мимо, включая свет (слово владельца) */   /* версия 245: пульт Apple TV не закрывается от касания потолка - свет управляется при открытом пульте */ closeSheet(); if (Object.keys(ptrs).length < 2) pinch0 = 0; return; }   // версия 76: касание мимо окна - окно закрывается
+    if (had && moved < 8 && !anim && (!$("sheet").hidden || !$("gsheet").hidden || !$("musp").hidden || !$("hpp").hidden || !$("hnow").hidden)) {   /* версия 289: пульт Apple TV тоже сворачивается от любого касания мимо, включая свет (слово владельца) */   /* версия 245: пульт Apple TV не закрывается от касания потолка - свет управляется при открытом пульте */ closeSheet(); if (Object.keys(ptrs).length < 2) pinch0 = 0; return; }   // версия 76: касание мимо окна - окно закрывается
     if (had && moved < 8 && !anim && !current && start) tapOverview(e.clientX, e.clientY);
     else if (had && moved < 8 && !anim && current && start) if (performance.now() - start.t < 450) tapRoom(e.clientX, e.clientY);
     if (Object.keys(ptrs).length < 2) pinch0 = 0;
@@ -2189,7 +2198,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   var pickSheet = false, kitchenLow = false;
   function tapRoom(x, y) {
     var atvOpen = !$("sheet").hidden && open && open.id === "atv";   /* версия 245: при открытом пульте Apple TV касание светильника и потолка работает, переходов нет */
-    if (!$("sheet").hidden && !atvOpen) return;
+    if ((!$("sheet").hidden && !atvOpen) || !$("gsheet").hidden) return;
     if (!atvOpen) { var r9 = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((x - r9.left) / r9.width * 2 - 1, -((y - r9.top) / r9.height) * 2 + 1), camera); if (pumpUnder(12)) { openPump(); return; } }   // версия 311: касание насоса с террасы - его страница
     kitchenLow = false; var id = pickAt(x, y); if (atvOpen) { if (id && byId[id] && (byId[id].type === "cct" || byId[id].type === "dim" || byId[id].type === "group")) quick(byId[id]); else closeSheet(); return; }   /* версия 288: касание мимо пульта (не по светильнику) - пульт сворачивается (слово владельца) */ if (id) { if (pickSheet) openSheet(id); else quick(byId[id]); return; }
     if (kitchenLow) { here = null; enter("kitchen"); return; }   // версия 209: ниже столешницы - вид кухни с вытяжкой (владелец: «жму под раковиной - попадаю на ракурс с вытяжкой»)   /* версия 200: у вытяжки над плитой касание - окно */
@@ -2264,7 +2273,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   // версия 24: удержание светильника - яркость меняется, пока держишь; каждое следующее удержание - в другую сторону (слово владельца)
   var dim = null, holdT = null;
   function startDim() {
-    holdT = null; if (!start || !current || !$("sheet").hidden) return;
+    holdT = null; if (!start || !current || !$("sheet").hidden || !$("gsheet").hidden) return;
     var id = pickAt(start.x, start.y), d = id && byId[id];
     if (d && d.type === "music") { openSheet(d.id); return; }   // версия 74: удержание колонки - окно музыки
     if (d && d.type === "gate") { gatePress(byId.g12); start = null; return; }   // версия 259: удержание ворот - режим «калитка» (1 м)
@@ -2387,7 +2396,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function tipOnOff(d) { tip(d.name + " · " + (d.on ? "включён" + (!d.onoff && d.bri ? " · " + Math.round(d.bri) + " %" : "") : "выключен")); }
   canvas.addEventListener("keydown", function (e) {
     var k = e.key, s = 0.08;
-    if (k === "Escape") { if (!$("sheet").hidden || !$("musp").hidden || !$("hpp").hidden || !$("hnow").hidden) { closeSheet(); ui(); } else leave(true); return; }
+    if (k === "Escape") { if (!$("sheet").hidden || !$("gsheet").hidden || !$("musp").hidden || !$("hpp").hidden || !$("hnow").hidden) { closeSheet(); ui(); } else leave(true); return; }
     if (k === "ArrowLeft") { if (current) look.yaw += s; else orbit.yaw += s; }
     else if (k === "ArrowRight") { if (current) look.yaw -= s; else orbit.yaw -= s; }
     else return; e.preventDefault();
@@ -2656,7 +2665,10 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     chip("?", "qm", function () { if (window.openHelp) window.openHelp(); }, "qm");
     var side = viewSide(), glist = [];
     if (current) (wide ? [current].concat(NEIGH[current] || []) : (side ? [side] : []).concat([current])).forEach(function (g) { if (wide && NEIGH[current]) glist.push({ grp: g }); DEV.forEach(function (d) { if (d.room === g) glist.push(d); }); });
+    var livDone = false;
     if (current) glist.forEach(function (d) {
+      if (!d.grp && (d.room === "living" || d.room === "kitchen") && !livDone) { livDone = true; var gS = gState(byId.livingAll); curG = d.room;   /* версия 382 */
+        chip((CHIP_SVG[CHIP_IC.cct] || "<i></i>") + "<span>Гостиная и кухня" + (gS.on ? " · " + gS.bri + " %" : " · выкл") + "</span>", gS.on ? "on" : "", function () { openGroup(byId.livingAll); }, "g:livingAll"); }
       if (d.grp) { var gh = document.createElement("div"); gh.className = "grp" + (focus === d.grp ? " foc" : ""); gh.textContent = ROOMS[d.grp].name; gh.dataset.k = "grp:" + d.grp; chips.appendChild(gh); return; }
       curG = d.room;   /* версия 270: с террасы - сначала кнопки того, куда смотрите (ворота, курятник) */
       if (wide && d.type === "fan") {   // версия 323: в колонке строка вытяжки - слайдер скорости
@@ -2705,6 +2717,33 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     });
     ui();
   }
+
+  // версия 382 (владелец 29.11.2026: «в гостиной сценарий: всё, кроме антресоли, одним ползунком»): окно группы - выключатель и один ползунок яркости
+  function gState(g) { var on = g.members.filter(function (m) { return m.on; }); return { on: on.length > 0, n: on.length, bri: on.length ? Math.round(on.reduce(function (a, m) { return a + (m.bri || 0); }, 0) / on.length) : 100 }; }
+  var GS = { g: null, last: 0, busy: false };
+  function gOk(g) { if (!LIVE.on || g.members.every(canCtl)) return true; var m0 = g.members[0]; if (LIVE.control[m0.srvId] && !LIVE.authed) { $("gsheet").hidden = true; openSheet(m0.id); } return false; }
+  function gSend(g, v) {   /* версия 386: «Гостиная и кухня» - одна команда на зону 2 шлюза DALI (канал 66, как «Свет Гост» на Тайле); проба 29.11.2026 - шлюз принял */
+    if (g.zone && LIVE.on) { g.members.forEach(function (m) { m.on = v > 0; if (v > 0) m.bri = v; LIVE.pends[m.id] = { d: m, field: "level", want: v, t: Date.now() }; });
+      fetch("api/cmd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: g.zone, level: v }) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "ошибка"); }); })
+        .catch(function (e) { g.members.forEach(function (m) { delete LIVE.pends[m.id]; }); if (/код/i.test(e.message)) LIVE.authed = false; tip(g.name + " · " + e.message, true, 2600); }); return; }
+    g.members.forEach(function (m, k) { m.on = v > 0; if (v > 0) m.bri = v; if (LIVE.on && canCtl(m)) setTimeout(function () { send(m, { level: v }, "level", v); }, k * 160); }); }
+  function gFill() { var g = GS.g; if (!g || GS.busy) return; var st = gState(g); $("g-sw").setAttribute("aria-checked", st.on ? "true" : "false"); $("g-bri").value = st.bri; $("g-cct").value = gK(g); $("g-k").textContent = kName(gK(g)); $("g-v").textContent = (st.on ? st.bri : 0) + " %" + (st.on && st.n < g.members.length ? " · горят " + st.n + " из " + g.members.length : ""); }
+  function openGroup(g) { closeSheet(); GS.g = g; $("g-msg").hidden = true; $("dock").hidden = true; $("gsheet").hidden = false; document.body.classList.add("sheet-open"); gFill(); ui(); }
+  $("g-x").addEventListener("click", function () { closeSheet(); ui(); });
+  $("g-sw").addEventListener("click", function () { var g = GS.g; if (!g || !gOk(g)) return; var on = !gState(g).on; gSend(g, on ? 100 : 0); tip(g.name + " · " + (on ? "включена · 100 %" : "выключена")); gFill(); ui(); });   /* как у всех светильников: включение - 100 % */
+  $("g-bri").addEventListener("input", function () { var g = GS.g; if (!g) return; if (!gOk(g)) { gFill(); return; } GS.busy = true; var v = +this.value; g.members.forEach(function (m) { m.dimming = true; m.on = true; m.bri = v; }); $("g-sw").setAttribute("aria-checked", "true"); $("g-v").textContent = v + " %";
+    ui(); });   /* версия 383: во время движения на шину ничего не шлём - ползунок iPhone в начале касания выдаёт почти 100 %, свет вспыхивал (слово владельца) */
+  $("g-bri").addEventListener("change", function () { var g = GS.g; if (!g) return; GS.busy = false; var v = +this.value; g.members.forEach(function (m) { m.dimming = false; }); if (gOk(g)) { gSend(g, v); tip(g.name + " · " + v + " %"); } gFill(); ui(); });
+
+  function kName(k) { return k + " K" + (k <= 3000 ? " · тёплый" : k >= 5000 ? " · холодный" : " · нейтральный"); }
+  function gK(g) { var ks = g.members.filter(function (m) { return m.type === "cct" && m.k; }).map(function (m) { return m.k; }); return ks.length ? Math.round(ks.reduce(function (a, b) { return a + b; }, 0) / ks.length / 100) * 100 : 3000; }
+  $("g-cct").addEventListener("input", function () { GS.busy = true; $("g-k").textContent = kName(+this.value); });
+  $("g-cct").addEventListener("change", function () { var g = GS.g; GS.busy = false; if (!g) return; var k = +this.value; if (!gOk(g)) { gFill(); return; }
+    if (g.zone && LIVE.on) { g.members.forEach(function (m) { m.k = k; m.kKnown = true; });   /* версия 387: оттенок - тоже одной командой на зону 2 (по шесть подряд шлюз часть пропускал, слово владельца) */
+      fetch("api/cmd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: g.zone, k: k }) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "ошибка"); }); }).catch(function (e) { tip(g.name + " · " + e.message, true, 2600); }); }
+    else g.members.forEach(function (m, i) { if (m.type !== "cct") return; m.k = k; m.kKnown = true; if (LIVE.on && canCtl(m)) setTimeout(function () { send(m, { k: k }, "k", k); }, i * 160); });
+    tip(g.name + " · " + k + " K"); gFill(); ui(); });   /* версия 383: оттенок белого всей группе */
+  setInterval(function () { if (!$("gsheet").hidden) gFill(); }, 1000);
   function openSheet(id) {
     if ((id === "music" || id === "amp") && LIVE.on) { closeSheet(); open = byId[id]; var mf = $("musp-f"), want = "music.html?embed=1"; if (!mf.src || mf.getAttribute("src") !== want) mf.src = want; $("musp").hidden = false; $("dock").hidden = true; document.body.classList.add("sheet-open"); return; }   // версия 297 (владелец: «добавим [новый плеер] на террасу»): вместо окна «Музыка» - плеер /music целиком
     var d = byId[id]; open = d; var light = d.type === "cct" || d.type === "dim";
@@ -2862,7 +2901,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   }
   setInterval(guestDraw, 1000);
   (function hpSpin() { requestAnimationFrame(hpSpin); (HP.fans || []).forEach(function (f) { f.rotation.z -= (LIVE.on ? HP.rps : 30) * 0.0025; }); })();   // версия 301: вентилятор насоса крутится по оборотам компрессора
-  function closeSheet() { if (NOW) { NOW.open = false; NOW.ask = false; } $("hnow").hidden = true; open = null; $("sheet").hidden = true; if ($("musp")) $("musp").hidden = true; if ($("hpp")) $("hpp").hidden = true; $("dock").hidden = false; document.body.classList.remove("sheet-open"); }
+  function closeSheet() { if (NOW) { NOW.open = false; NOW.ask = false; } $("hnow").hidden = true; $("gsheet").hidden = true; open = null; $("sheet").hidden = true; if ($("musp")) $("musp").hidden = true; if ($("hpp")) $("hpp").hidden = true; $("dock").hidden = false; document.body.classList.remove("sheet-open"); }
   function fill() {
     var d = open; if (!d) return;
     if (d.type === "music") fillMusic(d);
@@ -3202,7 +3241,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 381"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 387"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
