@@ -1193,7 +1193,8 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     function dir(p) { var c = Math.cos(p.alt); return new THREE.Vector3(c * Math.cos(p.az), Math.sin(p.alt), c * Math.sin(p.az)); }
     var A = { sun: null, moon: null, sunDir: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3(0, 1, 0) };
     A.update = function () { var q = /[?&]hour=([\d.]+)/.exec(location.search), now = new Date(); if (q) { now.setHours(0, 0, 0, 0); now = new Date(now.valueOf() + (+q[1]) * 3600e3); }
-      A.sun = sun(now); A.moon = moonP(now); A.sunDir.copy(dir(A.sun)); A.moonDir.copy(dir(A.moon)); };
+      A.sun = sun(now); A.moon = moonP(now); A.sunDir.copy(dir(A.sun)); A.moonDir.copy(dir(A.moon));
+      A.riseAz = null; if (A.moon.alt < 0) for (var t = 10; t <= 26 * 60; t += 10) { var q2 = moonP(new Date(now.valueOf() + t * 60e3)); if (q2.alt >= 0) { A.riseAz = q2.az; A.riseAt = new Date(now.valueOf() + t * 60e3); break; } } };   /* версия 388 (владелец: «темно же, показывали бы её над горизонтом, где она восходит»): луна под горизонтом - место и время ближайшего восхода */
     A.update(); setInterval(A.update, 60000);
     return A;
   })();
@@ -3154,7 +3155,9 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var outside = !current || current === "terrace" || current === "yard" || current === "coop", skK = Math.min(1, dt * 2.5);   // версия 324
     SKY.grp.position.copy(camera.position); scene.fog.color.lerp(SKY.hor, skK);
     var hiK = Math.max(0, Math.min(1, (camera.position.y - 2) / 8)), mAlt = ASTRO.moon ? ASTRO.moon.alt * 180 / Math.PI : 10, mShow = Math.min(Math.max(mAlt, 2), 58);   /* версия 369 (видео владельца: крутит дом низко, луна на настоящей высоте 53 градуса уходила выше кадра): на плане и в общем виде высота подстраивается под кадр - чуть ниже кнопок, направление настоящее */ if (!current) { camera.getWorldDirection(frame.cdir || (frame.cdir = new THREE.Vector3())); mShow = Math.max(-6, Math.asin(Math.max(-1, Math.min(1, frame.cdir.y))) * 180 / Math.PI + camera.fov / 2 - 3.5); }   /* слово владельца: «плавать сверху» - у верха кадра */   /* версия 367: луна по настоящему положению - азимут точный; с земли и высота точная (до 58 градусов), с высоты общего вида - у дальнего края земли, чтобы оставалась в кадре */
-    if (ASTRO.moon) { SKY.moon.position.x = 90.7 * Math.cos(ASTRO.moon.az); SKY.moon.position.z = 90.7 * Math.sin(ASTRO.moon.az); }
+    var mRise = ASTRO.moon && ASTRO.moon.alt < 0 && ASTRO.riseAz != null && SKY.dayF < 0.3;   /* версия 388: ночью луна под горизонтом стоит у горизонта там, где взойдёт */
+    if (mRise) { mAlt = 2; mShow = current ? 2 : Math.min(mShow, 1.5); }
+    if (ASTRO.moon) { var mAz = mRise ? ASTRO.riseAz : ASTRO.moon.az; SKY.moon.position.x = 90.7 * Math.cos(mAz); SKY.moon.position.z = 90.7 * Math.sin(mAz); }
     SKY.moon.position.y += (90.7 * Math.tan(mShow * Math.PI / 180) - SKY.moon.position.y) * skK;
     SKY.moon.material.opacity = Math.min(SKY.moonBase, Math.max(0, Math.min(1, (mAlt + 2) / 4)) * (1 - 0.92 * WX.cloud));   /* луна под горизонтом или за тучами не видна */
     SKY.stars.material.opacity = Math.min(SKY.starBase, 0.9 * (1 - 0.95 * WX.cloud));
@@ -3241,7 +3244,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 387"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 388"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
