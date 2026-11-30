@@ -118,7 +118,7 @@ summary { color:var(--muted); font-size:14px; cursor:pointer; }
       <div class="t warm" id="dhw" style="font-size:30px;margin:8px 0 4px">—</div><div class="lbl" id="dhwFlow" style="margin-bottom:10px"></div>
       <button class="edit" id="editDhw">уставка <b id="spd">—</b> <span class="pen">✎</span></button>
     </div>
-    <div class="card"><div class="lbl">Улица</div><div class="t cold" id="out" style="font-size:30px;margin-top:6px">—</div></div>
+    <div class="card"><div class="lbl">Улица</div><div class="t cold" id="out" style="font-size:30px;margin-top:6px">—</div><div class="lbl" id="outS" style="margin-top:4px"></div></div>
     <div class="card"><div class="lbl">Сегодня</div><div class="t" id="todayK" style="font-size:22px;margin-top:6px">—</div><div class="lbl" id="todayB">—</div></div>
   </div>
   <div class="card">
@@ -241,6 +241,7 @@ function drawNow() {
   $("sph").textContent = (cooling(n) ? n.spc : n.sph) != null ? (cooling(n) ? n.spc : n.sph) + "°" : "—";
   $("dhw").textContent = nf(n.dhw) + "°"; $("spd").textContent = n.spd != null ? n.spd + "°" : "—";
   $("out").textContent = (n.out > 0 ? "+" : "") + nf(n.out) + "°";
+  $("outS").textContent = n.hum != null ? "влажность " + Math.round(n.hum) + " %" : "";
   const t = D.today; $("todayK").textContent = t && t.kwh != null ? nf(t.kwh, 1) + " кВт·ч" : "—"; $("todayB").textContent = t && t.byn != null ? "≈ " + nf(t.byn, 2) + " BYN" : "";
   $("kv").innerHTML = [["Мощность компрессора", nf(n.pc, 2) + " кВт"], ["Расчёт по насосу (1337 × 1325)", n.vin && n.iin != null ? nf(n.vin * n.iin / 1000, 2) + " кВт" : "—"],
     ["Напряжение на инверторе", nf(n.vin) + " В"], ["Ток инвертора", nf(n.iin) + " А"], ["cos φ", nf(n.pf, 2)], ["Частота сети", nf(n.f, 1) + " Гц"],
