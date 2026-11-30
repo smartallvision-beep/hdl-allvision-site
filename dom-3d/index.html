@@ -664,6 +664,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       stars.material.opacity = Math.max(0, 1 - dayF * 2 - duskF * 0.7) * 0.9; moonS.material.opacity = Math.max(0, 1 - dayF * 1.8); S.moonBase = moonS.material.opacity; S.starBase = stars.material.opacity;
       S.hor.copy(hor); S.sunC.set(0xb9c8ea).lerp(C(0xfff2dc), dayF).lerp(C(0xffb07a), duskF * 0.7); var lit = (1 - Math.cos(2 * Math.PI * moonPh)) / 2; S.moonLit = lit; S.sunI = 0.22 * (0.25 + 0.95 * lit) * (1 - dayF) + dayF + 0.15 * duskF; S.hemiK = dayF + (1 - dayF) * (0.2 + 0.3 * lit);   /* версия 365 (владелец: «ночь сильно светлая»): лунный свет и фон на улице ночью примерно вдвое слабее */   /* версия 354 (слово владельца): ночью свет на улице по фазе луны - полнолуние светлее, новолуние темнее (не до черноты); в комнатах не влияет */
       S.hemiS.set(0x93a8d8).lerp(C(0xe4eeff), dayF).lerp(C(0xc0b2d0), duskF * 0.6); S.hemiG.set(0x1c2026).lerp(C(0x8a8478), dayF);
+      (window.SITE_WATER || []).forEach(function (m) { m.color.set(0x0a141c).lerp(C(0x34526a), dayF * (1 - cl * 0.4)).lerp(C(0x302a36), duskF * 0.4).convertSRGBToLinear(); });   /* цвет задан как на экране - переводим в линейный (вывод осветляет) */   /* версия 419: вода - по времени суток */
     };
     return S;
   })();
@@ -992,10 +993,14 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var yard = new THREE.Group(); scene.children.slice(yardN0).forEach(function (o) { scene.remove(o); yard.add(o); });
     yard.rotation.y = Math.PI / 2; yard.position.set(2.2, 0, 23.9); scene.add(yard);   /* версия 253 (владелец: «забор не там»): забор вдоль x = 21,5 за крыльцом, проём ворот z 6,5-10,9, полотно откатывается к туе (+z), туя вдоль газона до z 39 */
     // озеро за открытой террасой (вода тёмная, с отражением неба)
+    // версия 419 (владелец: «речка и озеро белые, как снег»): на телефоне общий вид далеко, и вода тонула в светлой дымке горизонта.
+    // Дымка воду не трогает (fog: false); цвет - тёмно-синий, днём светлее (стальной), ночью почти чёрный с синевой - см. SKY.update.
+    window.SITE_WATER = window.SITE_WATER || [];
+    function waterMat() { var m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x0a141c).convertSRGBToLinear(), toneMapped: false, fog: false }); m.userData.water = true; SITE_WATER.push(m); if (window.SKY) setTimeout(SKY.update, 0); return m; }
     var PX = -5.8, PZ = 4.5;   /* версия 260: озеро ближе и шире (слово владельца) */   /* версия 256: озеро и курятник ближе к дому (слово владельца) */   /* версия 252: ближе к открытой террасе (видео владельца IMG_3685) */
     function pond(k) { var sh = new THREE.Shape(); for (var i = 0; i <= 40; i++) { var a = i / 40 * Math.PI * 2, rr = k * (1 + 0.12 * Math.sin(a * 3 + 1) + 0.08 * Math.cos(a * 5)); var x = PX + Math.cos(a) * 4.2 * rr, z = PZ + Math.sin(a) * 5.2 * rr; if (i) sh.lineTo(x, -z); else sh.moveTo(x, -z); } return new THREE.ShapeGeometry(sh); }
     var bank = new THREE.Mesh(pond(1.12), mat(0x4a4530, { roughness: 1 })); bank.rotation.x = -Math.PI / 2; bank.position.y = G + 0.01; scene.add(bank);
-    var water = new THREE.Mesh(pond(1), new THREE.MeshBasicMaterial({ color: 0x020406, toneMapped: false })   /* версия 265: вода без бликов и отсветов (слово владельца) */); water.rotation.x = -Math.PI / 2; water.position.y = G + 0.02; scene.add(water);
+    var water = new THREE.Mesh(pond(1), waterMat()   /* версия 265: вода без бликов и отсветов (слово владельца) */); water.rotation.x = -Math.PI / 2; water.position.y = G + 0.02; scene.add(water);
     // версия 252: деревянные мостки с берега в озеро (видео владельца IMG_3685)
     var pierM = mat(0x6f5640, { roughness: 0.9 });
     (function () { var pg = new THREE.Group(); for (var i = 0; i < 12; i++) { var b = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 1.1), pierM); b.position.set(i * 0.13, 0, 0); pg.add(b); }
@@ -1084,7 +1089,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       for (var i = 0; i < 22; i++) { var t = 0.03 + i / 23, p = cur.getPoint(t), d = cur.getTangent(t), sd = i % 2 ? 1 : -1, off = 4.8 + (i * 37 % 10) / 10 * 1.2, x = p.x - d.z * off * sd, z = p.z + d.x * off * sd;
         if (Math.hypot(x + 12.3, z - 5) < 4.3 || Math.hypot((x + 5.8) / 5.4, (z - 4.5) / 6.6) < 1) continue;   // не на курятник и не в озеро
         tree(x, z, i % 3 === 1 ? "w" : "m", 7 + (i * 13 % 5)); }   // версия 256: вдоль реки клёны и ивы
-      ribbon(6.2, G + 0.022, new THREE.MeshBasicMaterial({ color: 0x020406, toneMapped: false })   /* версия 265: вода без бликов и отсветов (слово владельца) */);
+      ribbon(6.2, G + 0.022, waterMat()   /* версия 265: вода без бликов и отсветов (слово владельца) */);
     })();
     window.SITE_COOP = coop;
     // версия 354 (слово владельца: «зверей за забором: волк у речки, бобры шастают, коза пробегает, заяц прыгает - у нас так и есть»): звери ходят по своим тропам за участком
@@ -3391,7 +3396,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 418"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 419"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
