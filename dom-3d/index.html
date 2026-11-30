@@ -490,7 +490,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
                 extra: [{ r: [0, 0, 3.05, 9.9], ceil: false }] },
     yard:     { name: "Ворота",   x0: 14.0, x1: 21.4, z0: 2, z1: 15.5, y: -0.595, hide: true, eye: [14.4, 8.4], yaw: Math.PI / 2, pitch: 0.06 },   /* версия 268: вид с крыльца на ворота (касание края террасы у крыльца) */
     coop:     { name: "Курятник", x0: -15, x1: -9.9, z0: 0.6, z1: 8.6, y: -0.595, hide: true, eye: [-1.3, 1.1], yaw: -1.38, pitch: 0.06 },   /* версия 264: свет курятника (вид с берега у открытой террасы, через озеро) */
-    mezz:     { name: "Антресоль", x0: 6.05, x1: 9.75, z0: 0,   z1: 3.0, floor: 0xa98559, eye: [7.9, 0.55],  yaw: 0, pitch: 0.16, fov: 80, y: 2.5, eyeY: 3.3, upper: true }   /* версия 319: вход - от дальней стены лицом к гостиной: в кадре балка, стойка, обе ленты и гостиная внизу (владелец принял по снимку) */   /* версия 193: взгляд вглубь антресоли - ограждения нет, впереди брус */
+    mezz:     { name: "Антресоль", x0: 6.05, x1: 9.75, z0: 0,   z1: 3.0, floor: 0xa98559, eye: [7.9, 0.55],  yaw: 0, pitch: 0.16, fov: 80, y: 2.5, eyeY: 3.3, upper: true, plank: true }   /* версия 319: вход - от дальней стены лицом к гостиной: в кадре балка, стойка, обе ленты и гостиная внизу (владелец принял по снимку) */   /* версия 193: взгляд вглубь антресоли - ограждения нет, впереди брус */
   };
   // стены: [x0, z0, x1, z1]; проёмы вырезаны
   var WALLS = [
@@ -746,6 +746,21 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     t.center.set(0.5, 0.5); t.rotation = -Math.PI / 4;   // версия 32: ёлка развёрнута на 90° - ось «ёлки» вдоль стены с дверью на террасу (фото владельца)
     return t;
   }
+  function plankTexture() {   /* версия 390: пол антресоли - тот же дуб, что паркет гостиной, но палубой: прямые плашки 9 см, торцы вразбежку (слово владельца) */
+    var c = document.createElement("canvas"); c.width = 2048; c.height = 512; var g = c.getContext("2d"), q = 64;
+    var tones = ["#9c7a55", "#a3825c", "#94724e", "#a8875f", "#8f6d49", "#9f7d57", "#a07f5a", "#977552"];
+    var sd = 29; function rnd() { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }
+    for (var j = 0; j < 8; j++) { var y = j * q, x = Math.floor(rnd() * 2048), left = 2048, n = 0;
+      while (left > 0) { var L = Math.min(left, Math.round((5 + rnd() * 9) * q)); if (left - L < 3 * q) L = left; var tn = tones[Math.floor(rnd() * 8)];
+        var seg = function (xa, w) { g.fillStyle = tn; g.fillRect(xa, y, w, q); };
+        if (x + L <= 2048) seg(x, L); else { seg(x, 2048 - x); seg(0, x + L - 2048); }
+        for (var k = 0; k < 10; k++) { var o = 4 + rnd() * (q - 8), a = 0.05 + rnd() * 0.1, w = 0.6 + rnd() * 1.2; g.fillStyle = rnd() > 0.35 ? "rgba(70,45,22," + a + ")" : "rgba(255,235,200," + a * 0.8 + ")";
+          if (x + L <= 2048) g.fillRect(x, y + o, L, w); else { g.fillRect(x, y + o, 2048 - x, w); g.fillRect(0, y + o, x + L - 2048, w); } }
+        g.fillStyle = "rgba(55,35,18,0.55)"; g.fillRect(x % 2048, y, 2, q);   // торец
+        x = (x + L) % 2048; left -= L; n++; }
+      g.fillStyle = "rgba(55,35,18,0.55)"; g.fillRect(0, y, 2048, 2); }   // шов вдоль плашек
+    var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; t.repeat.set(0.25, 1); return t;
+  }
   function octoTexture() {                         // версия 82: белая плитка-восьмиугольник с чёрными вставками (коридор)
     var c = document.createElement("canvas"); c.width = c.height = 256; var g = c.getContext("2d"), q = 128, k = 36;
     g.fillStyle = "#1c1c1e"; g.fillRect(0, 0, 256, 256);
@@ -790,7 +805,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   var parquetT = parquetTexture(), tileM = mat(0xffffff, { map: tileTexture(), roughness: 0.45 }), PQ = 0.72;
   var floors = [], ceilings = [];
   Object.keys(ROOMS).forEach(function (id) {
-    var r = ROOMS[id], fm = r.deck ? mat(0xffffff, { map: deckTexture(), roughness: 0.85 }) : r.stoneFloor ? mat(0xffffff, { map: darkStoneTexture(), roughness: 0.55 }) : r.octo ? mat(0xffffff, { map: octoTexture(), roughness: 0.35 }) : r.parquet ? mat(0xffffff, { map: parquetT, roughness: 0.6 }) : mat(r.floor, { roughness: 0.75 });
+    var r = ROOMS[id], fm = r.deck ? mat(0xffffff, { map: deckTexture(), roughness: 0.85 }) : r.stoneFloor ? mat(0xffffff, { map: darkStoneTexture(), roughness: 0.55 }) : r.octo ? mat(0xffffff, { map: octoTexture(), roughness: 0.35 }) : r.plank ? mat(0xffffff, { map: plankTexture(), roughness: 0.6 }) : r.parquet ? mat(0xffffff, { map: parquetT, roughness: 0.6 }) : mat(r.floor, { roughness: 0.75 });
     function slab(x0, z0, x1, z1, ceil, main) {
       var w = x1 - x0, d = z1 - z0;
       var fg = new THREE.PlaneGeometry(w, d), fuv = fg.attributes.uv, fp = fg.attributes.position;
@@ -1645,7 +1660,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   // слева полки, посередине и справа штанга с одеждой, под ней белые ящики; одежда ровным рядом, без беспорядка
   box(9.36, 0, 0.5, 9.39, 2.12, 2.9, mat(0x3b1d1b));   // задняя стенка ниши (версия 163: ниша в стене, в спальню ничего не выступает)
   // версия 40: гардероб встроен - стена из бруса над ним до потолка и по бокам, лицо стены на x = 10,42 (направляющие и телевизор на ней)
-  logBox(9.36, 2.12, 0.45, 9.75 + T / 2, 2.52, 2.905); logBox(9.75 - T / 2, 2.52, 0.45, 9.75 + T / 2, HW, 2.905);   // брус над нишей - до пола антресоли (версия 196: выше не выступает, стена антресоли ровная - слово владельца)
+  logBox(9.36, 2.12, 0.45, 9.75 + T / 2, 2.49, 2.905);   /* версия 392: верх под полом антресоли - не торчит доской слева (слово владельца) */ logBox(9.75 - T / 2, 2.52, 0.45, 9.75 + T / 2, HW, 2.905);   // брус над нишей - до пола антресоли (версия 196: выше не выступает, стена антресоли ровная - слово владельца)
   (function () {   // версия 183: над гардеробом две решётки канального кондиционера (снимок владельца): слева (у стены гостиной) - вытяжка, справа - приток; колонку не рисуем
     var gT = (function () { var c = document.createElement("canvas"); c.width = 256; c.height = 96; var g = c.getContext("2d"); g.fillStyle = "#2a1d14"; g.fillRect(0, 0, 256, 96);
       g.fillStyle = "#151516"; for (var y = 4; y < 96; y += 9) g.fillRect(0, y, 256, 3); for (var x = 6; x < 256; x += 14) g.fillRect(x, 0, 2, 96);   // жалюзи и сетка
@@ -1684,7 +1699,8 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       var p = new THREE.Points(g, m); p.frustumCulled = false; p.visible = false; p.raycast = function () {}; scene.add(p);   /* версия 197: поток воздуха не перехватывает касания (из-за него пропало касание потолка) */ return { p: p, pos: pos, al: al, ph: ph, n: n, m: m }; };
     return [
       { room: "bedroom", fx: 9.75 + T / 2 + 0.02, y: 2.35, zs: 0.47, ws: 0.34, zr: 2.69, wr: 0.3, len: 1.9, sup: mk(70), ret: mk(45) },
-      { room: "living", fx: 6.05 + T / 2 + 0.02, y: 2.73, zs: 3.68, ws: 0.8, zr: 6.06, wr: 0.8, len: 2.6, sup: mk(110), ret: mk(70) }
+      { room: "living", fx: 6.05 + T / 2 + 0.02, y: 2.73, zs: 3.68, ws: 0.8, zr: 6.06, wr: 0.8, len: 2.6, sup: mk(110), ret: mk(70) },
+      { room: "mezz", fx: 6.05 + T / 2 + 0.02, y: 3.17, zs: 0.5, ws: 0.2, zr: 0.5, wr: 0.2, len: 1.6, sup: mk(60), ret: mk(0) }   /* версия 394: приток на антресоли (слово владельца) */
     ];
   })();
   function climTick(now) {
@@ -1710,6 +1726,9 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     [[3.68, "приток"], [6.06, "вытяжка"]].forEach(function (q) { var zc = q[0], w = 0.86, y0 = 2.62, y1 = 2.84;   /* под потолком модели */
       box(fx, y0, zc - w / 2, fx + 0.012, y1, zc + w / 2, fr);
       var gr = box(fx + 0.012, y0 + 0.022, zc - w / 2 + 0.022, fx + 0.014, y1 - 0.022, zc + w / 2 - 0.022, inM); gr.userData.vent = q[1]; });
+    (function () { var zc = 0.5, w = 0.24, y0 = 3.117, y1 = 3.228, mx = fx;   /* версия 394: на верхнем целом бревне, высотой чуть меньше бревна, ширина - две высоты (слово владельца) */   /* версия 393: на антресоли на той же стене - приток, такая же решётка, как в гостиной (снимок владельца) */
+      var a1 = box(mx, y0, zc - w / 2, mx + 0.012, y1, zc + w / 2, fr), a2 = box(mx + 0.012, y0 + 0.012, zc - w / 2 + 0.012, mx + 0.014, y1 - 0.012, zc + w / 2 - 0.012, inM); a2.userData.vent = "приток";
+      [a1, a2].forEach(function (m) { scene.remove(m); roofG.add(m); }); })();
   })();
   function drawClimate() {
     var ac = DEV.filter(function (x) { return x.id === "ac1"; })[0] || {}, MODES = ["охлаждение", "нагрев", "вентиляция", "авто", "осушение"];
@@ -1722,9 +1741,9 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var coH = function (v) { return '<span class="co" style="color:' + co2Col(v) + '"><i style="background:' + co2Col(v) + '"></i><span style="color:#eef0f2">' + (v != null ? v : "—") + "</span><small>CO₂</small></span>"; };
     climBed.el.innerHTML = acHtml + '<span class="sep"></span>' + coH(b); climBed.el.title = (acTxt === "нет данных" ? "Кондиционер" : "Кондиционер: " + acTxt) + ", CO₂ " + (b != null ? b + " ppm" : "нет данных");
     var tb = (LIVE.tileT || {})["1/152"]; climBath.el.innerHTML = '<span class="co"><span style="color:#eef0f2">' + (tb && tb.t != null ? String(tb.t.toFixed(1)).replace(".", ",") : "—") + '</span><small>°C</small></span>'; climBath.el.title = "Температура в санузле (панель у зеркала)";
-    climLiv.el.innerHTML = acHtml + '<span class="sep"></span>' + coH(l); climLiv.el.title = (acTxt === "нет данных" ? "Кондиционер" : "Кондиционер: " + acTxt) + ", CO₂ " + (l != null ? l + " ppm" : "нет данных");
+    climLiv.el.innerHTML = acHtml + '<span class="sep"></span>' + coH(l); if (climMez) { climMez.el.innerHTML = climLiv.el.innerHTML; climMez.el.title = 'Приток антресоли. ' + (acTxt === "нет данных" ? "Кондиционер" : "Кондиционер: " + acTxt) + ", CO₂ " + (l != null ? l + " ppm" : "нет данных"); }   /* версия 394 */ climLiv.el.title = (acTxt === "нет данных" ? "Кондиционер" : "Кондиционер: " + acTxt) + ", CO₂ " + (l != null ? l + " ppm" : "нет данных");
   }
-  var climBed = null, climLiv = null, climBath = null, hoodSpot = null, hoodTxt = "";
+  var climMez = null, climBed = null, climLiv = null, climBath = null, hoodSpot = null, hoodTxt = "";
   function drawHood() {   // версия 201: вентилятор крутится, пока вытяжка работает (быстрее на большей скорости), рядом скорость
     if (!hoodSpot) return; var d = byId.v1, lv = d && d.lvl > 0 ? d.lvl : 0, txt = lv ? (lv >= 8 ? "max" : lv <= 1 ? "min" : String(lv)) : "выкл";
     var key = txt; if (key === hoodTxt) return; hoodTxt = key;
@@ -1749,22 +1768,92 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var gl = new THREE.PointLight(0x8fb2ff, 0, 3.2, 2); gl.position.set(0.6, 0, 0); g.add(gl); tv.scrGlow = gl; gl.userData.onlyRoom = "bedroom";   /* версия 333 */
     g.position.set(9.98, 1.6, 1.67);   /* версия 163: телевизор у стены с нишей */ /* версия 48: правее, как было в версиях 37-46 */ /* версия 37: чуть ближе к двери; версия 46: направляющие телескопические, их не видно - не рисуем (слово владельца) */ frame.userData.dev = tv.id; scr.userData.dev = tv.id; scene.add(g); tv.tvMesh = g; tv.pos = tv.pos || "down"; })();
   // версия 29: мебель гостиной по снимку владельца (без вещей на ней)
-  var fabric = mat(0xcbc4b6, { roughness: 1 }), oak = mat(0x8a5f3a, { roughness: 0.6 }), chairM = mat(0xe4e0d8, { roughness: 1 });
-  // угловой диван: длинная часть вдоль стены с окном (за ним окно), короткая - вдоль стены спальни
-  box(11.72, 0.08, 3.12, 12.62, 0.44, 5.5, fabric); box(12.36, 0.44, 3.12, 12.62, 0.86, 5.5, fabric);      // сиденье и спинка вдоль стены с окном
-  box(10.85, 0.08, 3.12, 11.72, 0.44, 4.02, fabric); box(10.85, 0.44, 3.12, 12.36, 0.78, 3.36, fabric);    // короткая часть и спинка у стены спальни
-  box(11.72, 0.08, 5.5, 12.62, 0.62, 5.68, fabric);                                                       // подлокотник
-  box(12.1, 0.44, 3.45, 12.36, 0.78, 4.25, fabric); box(12.1, 0.44, 4.3, 12.36, 0.78, 5.1, fabric);       // подушки спинки
-  [[11.75, 3.15], [12.58, 3.15], [11.75, 5.64], [12.58, 5.64], [10.88, 3.15], [10.88, 3.98]].forEach(function (q) { box(q[0] - 0.02, 0, q[1] - 0.02, q[0] + 0.02, 0.08, q[1] + 0.02, dark); });
+  // версия 399: диван, стол и стул по двум фото владельца (30.11.2026)
+  function tweedT(base, seed, light, darkC) {   /* версия 402: рогожка - переплетение светлых и тёмных нитей с утолщениями и пятнистость, видна и издали (фото владельца) */
+    var N = 512, c = document.createElement("canvas"); c.width = c.height = N; var g = c.getContext("2d"); g.fillStyle = base; g.fillRect(0, 0, N, N); var s0 = seed; function rnd() { s0 = (s0 * 16807) % 2147483647; return s0 / 2147483647; }
+    light = light || "236,230,216"; darkC = darkC || "96,84,68";
+    for (var i = 0; i < 90; i++) { var x = rnd() * N, y = rnd() * N, rr = 15 + rnd() * 50, gr = g.createRadialGradient(x, y, 0, x, y, rr), cc = rnd() > 0.5 ? light : darkC; gr.addColorStop(0, "rgba(" + cc + ",0.06)"); gr.addColorStop(1, "rgba(" + cc + ",0)"); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    for (var y2 = 0; y2 < N; y2 += 4) for (var x2 = 0; x2 < N; ) { var L = 4 + rnd() * 22, v = rnd(); g.fillStyle = v > 0.62 ? "rgba(" + light + "," + (0.45 + rnd() * 0.45).toFixed(2) + ")" : v > 0.3 ? "rgba(" + darkC + "," + (0.35 + rnd() * 0.4).toFixed(2) + ")" : "rgba(160,150,132,0.4)"; g.fillRect(x2, y2 + rnd() * 1.2, L, 1.6 + rnd() * 1.6); x2 += L + rnd() * 3; }
+    for (var x3 = 0; x3 < N; x3 += 4) for (var y3 = 0; y3 < N; y3 += 6 + rnd() * 10) { g.fillStyle = "rgba(" + (rnd() > 0.5 ? light : darkC) + ",0.22)"; g.fillRect(x3, y3, 1.3, 3 + rnd() * 4); }
+    var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t; }
+  var fabric = mat(0xffffff, { map: tweedT("#c2b8a6", 5), roughness: 1 }), oak = mat(0x8a5f3a, { roughness: 0.6 }), chairM = mat(0xe4e0d8, { roughness: 1 });
+  var boucle = mat(0xffffff, { map: tweedT("#c4c0bb", 9, "240,238,234", "120,114,108"), roughness: 1 }), walnut = mat(0x3d2b20, { roughness: 0.55 }), legM = mat(0x1e1b19, { roughness: 0.5 }), deskOak = mat(0x9b6a3f, { roughness: 0.5 }), alu = mat(0xc8cacc, { roughness: 0.35, metalness: 0.6 }), scrM = mat(0x0d1014, { roughness: 0.3 });
+  // угловой диван: длинная часть вдоль стены с окном, слева (у стены спальни) - оттоманка без спинки вдоль стены, справа (у стола) - квадратный подлокотник; три подушки спинки; тёмные наклонные ножки
+  function rbox(x0, y0, z0, x1, y1, z1, m, r) {   /* версия 401: мягкая мебель без острых углов - скруглённый со всех сторон брусок (слово владельца) */
+    var w = Math.abs(x1 - x0), h = y1 - y0, d = Math.abs(z1 - z0); r = Math.min(r || 0.05, w / 2 - 0.005, h / 2 - 0.005, d / 2 - 0.005); var b = r * 0.8, rr = Math.max(0.004, r - b * 0.2), sw = w / 2 - b, sd = d / 2 - b, sh = new THREE.Shape();
+    rr = Math.min(rr, sw - 0.002, sd - 0.002);
+    sh.moveTo(-sw + rr, -sd); sh.lineTo(sw - rr, -sd); sh.quadraticCurveTo(sw, -sd, sw, -sd + rr); sh.lineTo(sw, sd - rr); sh.quadraticCurveTo(sw, sd, sw - rr, sd); sh.lineTo(-sw + rr, sd); sh.quadraticCurveTo(-sw, sd, -sw, sd - rr); sh.lineTo(-sw, -sd + rr); sh.quadraticCurveTo(-sw, -sd, -sw + rr, -sd);
+    var g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.002, h - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 4 }); g.translate(0, 0, -Math.max(0.002, h - 2 * b) / 2); g.rotateX(-Math.PI / 2); g.computeVertexNormals();
+    var o = new THREE.Mesh(g, m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); scene.add(o); BOXES.push([Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), o]); return o; }
+  // версия 405 (владелец: «диван сильно натянутый; на подушках и на сиденье стяжки, он более мятый»): мягкий брусок из сетки - скруглённые кромки, пухлые грани, стяжки-«галочки» и лёгкие складки
+  function softBox(x0, y0, z0, x1, y1, z1, m, o) {
+    o = o || {}; var w = Math.abs(x1 - x0), h = y1 - y0, d = Math.abs(z1 - z0), r = Math.min(o.r || 0.03, w / 2 - 0.005, h / 2 - 0.005, d / 2 - 0.005);
+    var sg = function (v) { return Math.max(4, Math.min(72, Math.ceil(v / (o.step || 0.025)))); }, g = new THREE.BoxGeometry(w, h, d, sg(w), sg(h), sg(d)), P = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv;
+    var hx = w / 2, hy = h / 2, hz = d / 2, v = new THREE.Vector3(), inn = new THREE.Vector3(), nn = new THREE.Vector3();
+    var segD = function (px, py, pz, a, b) { var ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], L = ax * ax + ay * ay + az * az || 1e-9, t = Math.max(0, Math.min(1, ((px - a[0]) * ax + (py - a[1]) * ay + (pz - a[2]) * az) / L)); var dx = px - a[0] - ax * t, dy = py - a[1] - ay * t, dz = pz - a[2] - az * t; return Math.sqrt(dx * dx + dy * dy + dz * dz); };
+    for (var i = 0; i < P.count; i++) {
+      v.set(P.getX(i), P.getY(i), P.getZ(i)); var fx = N.getX(i), fy = N.getY(i), fz = N.getZ(i);
+      var px = v.x, py = v.y, pz = v.z;
+      // пухлость: грань выгибается наружу к середине
+      var pf = o.puff || 0, ax = Math.abs(fx) > 0.5, ay = Math.abs(fy) > 0.5, k1, k2;
+      if (ax) { k1 = py / hy; k2 = pz / hz; } else if (ay) { k1 = px / hx; k2 = pz / hz; } else { k1 = px / hx; k2 = py / hy; }
+      var bul = pf * Math.max(0, 1 - k1 * k1) * Math.max(0, 1 - k2 * k2) * ((ay && fy < 0) ? (o.puffBottom != null ? o.puffBottom : 0.2) : ay ? (o.puffTop != null ? o.puffTop : 1) : (!ax && o.puffSide != null) ? o.puffSide : 1);   /* версия 409: верх и бока можно сделать прямее */
+      // складки
+      var wr = (o.wrinkle || 0) * (Math.sin(px * 37 + pz * 11 + py * 5) * Math.sin(pz * 29 - px * 7) + 0.6 * Math.sin((px + pz) * 61 + py * 23));
+      // стяжки
+      var dip = 0; (o.tufts || []).forEach(function (t) { var dd = segD(px, py, pz, t[0], t[1]); var tw = t[3] || 0.022; dip = Math.max(dip, (t[2] || 0.012) * Math.exp(-(dd * dd) / (tw * tw))); });
+      var push = bul + wr * Math.max(0, 1 - Math.max(Math.abs(k1), Math.abs(k2))) - dip;
+      // скругление кромок
+      inn.set(Math.max(-hx + r, Math.min(hx - r, px)), Math.max(-hy + r, Math.min(hy - r, py)), Math.max(-hz + r, Math.min(hz - r, pz)));
+      nn.copy(v).sub(inn); if (nn.lengthSq() < 1e-12) nn.set(fx, fy, fz); nn.normalize(); v.copy(inn).addScaledVector(nn, r);
+      v.x += fx * push; v.y += fy * push; v.z += fz * push;
+      P.setXYZ(i, v.x, v.y, v.z);
+      var wx = v.x + (x0 + x1) / 2, wy = v.y + (y0 + y1) / 2, wz = v.z + (z0 + z1) / 2;
+      if (ay) uv.setXY(i, wx, wz); else if (ax) uv.setXY(i, wz, wy); else uv.setXY(i, wx, wy);
+    }
+    g.computeVertexNormals(); var mesh = new THREE.Mesh(g, m); mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); scene.add(mesh);
+    (o.buttons || []).forEach(function (b) { var bt = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 6), softBox.btnM || (softBox.btnM = mat(0x6f6455, { roughness: 1 }))); bt.scale.set(b[3] ? 0.45 : 1, b[4] ? 0.45 : 1, b[5] ? 0.45 : 1); var q1 = b[3] ? b[1] / hy : b[0] / hx, q2 = b[5] ? b[1] / hy : b[2] / hz, off = (o.puff || 0) * Math.max(0, 1 - q1 * q1) * Math.max(0, 1 - q2 * q2) - b[6] + 0.006; bt.position.set(b[0] + b[3] * off, b[1] + b[4] * off, b[2] + b[5] * off); mesh.add(bt); });   /* версия 406: пуговица в стяжке */
+    BOXES.push([Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), mesh]); return mesh;
+  }
+  // «галочка» стяжки на верхней грани сиденья: остриём к переднему краю (-x), в локальных координатах бруска
+  function chTuft(p, nrm, depth) {   /* версия 406: стяжка «честерфилд» - ямка под пуговицу и четыре складки от неё; p - точка на грани, nrm - нормаль грани */
+    var ax = nrm[0] ? [0, 1, 0] : [1, 0, 0], bx = nrm[2] ? [0, 1, 0] : [0, 0, 1]; if (nrm[1]) { ax = [1, 0, 0]; bx = [0, 0, 1]; } var L = 0.055, out = [[p, p, depth, 0.026]];
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) { out.push([p, [p[0] + (ax[0] * q[0] + bx[0] * q[1]) * L, p[1] + (ax[1] * q[0] + bx[1] * q[1]) * L, p[2] + (ax[2] * q[0] + bx[2] * q[1]) * L], depth * 0.45, 0.009]); }); return out; }
+  function vTuft(lx, ly, lz) { return [[[lx, ly, lz], [lx + 0.07, ly, lz - 0.06], 0.017], [[lx, ly, lz], [lx + 0.07, ly, lz + 0.06], 0.017]]; }
+  var sx0 = 11.7, sx1 = 12.64, cx0 = 10.98, sz0 = 3.08, sz1 = 5.62, oz1 = 4.0;   /* версия 403: диван шире - подлокотник заходит под стол (слово владельца) */ fabric.map.repeat.set(3.5, 3.5); boucle.map.repeat.set(3, 3);
+  rbox(sx0, 0.12, sz0, sx1, 0.25, sz1, fabric, 0.02); (function () { var x0 = sx0 + 0.01, x1 = sx1 - 0.2, z0 = oz1 + 0.01, z1 = sz1, hy = 0.115, cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, tf = []; var bt = []; [0.25, 0.5, 0.75].forEach(function (f) { var pt = [11.93 - cxm, hy, z0 + (z1 - z0) * f - czm]; tf = tf.concat(chTuft(pt, [0, 1, 0], 0.028)); bt.push([pt[0], pt[1], pt[2], 0, 1, 0, 0.028]); }); softBox(x0, 0.24, z0, x1, 0.47, z1, fabric, { r: 0.045, puff: 0.022, puffTop: 0.5, wrinkle: 0.003, tufts: tf, buttons: bt, step: 0.015 }); })();        // основание и сиденье
+  rbox(cx0, 0.12, sz0, sx1 - 0.22, 0.25, oz1, fabric, 0.02); (function () { var x0 = cx0 + 0.01, x1 = sx1 - 0.2, z0 = sz0 + 0.01, z1 = oz1 - 0.01, hy = 0.115, cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, tf = []; var bt = []; [11.5, 12.05].forEach(function (x) { var pt = [x - cxm, hy, (z0 + z1) / 2 + 0.05 - czm]; tf = tf.concat(chTuft(pt, [0, 1, 0], 0.028)); bt.push([pt[0], pt[1], pt[2], 0, 1, 0, 0.028]); }); softBox(x0, 0.24, z0, x1, 0.47, z1, fabric, { r: 0.045, puff: 0.022, puffTop: 0.5, wrinkle: 0.003, tufts: tf, buttons: bt, step: 0.015 }); })(); // оттоманка
+  rbox(sx1 - 0.22, 0.3, sz0, sx1, 0.58, sz1, fabric, 0.02);
+  box(sx0 + 0.05, 0.08, sz0 + 0.25, sx1 - 0.05, 0.12, sz1 - 0.05, legM); box(cx0 + 0.05, 0.08, sz0 + 0.25, sx0 + 0.05, 0.12, oz1 - 0.05, legM);   // версия 402: тёмный цоколь под основанием                                                                  // низкая спинка за подушками
+  rbox(sx0, 0.12, sz1, sx1, 0.64, sz1 + 0.2, fabric, 0.025);                                                                  // подлокотник
+  [0, 1, 2].map(function (k) { var a0 = sz0 + 0.2, w = (sz1 - a0 + 0.02) / 3; return [a0 + k * (w - 0.01), a0 + k * (w - 0.01) + w];   /* версия 410: подушки вплотную, без зазора (слово владельца) */ }).forEach(function (q) {   /* версия 403: три подушки одного размера */ var cw = q[1] - q[0], c = softBox(sx1 - 0.46, 0.39, q[0], sx1 - 0.2, 0.87, q[1], fabric, { r: 0.06, puff: 0.04, puffTop: 0.12, puffSide: 0.35, puffBottom: 0.3, wrinkle: 0.004, step: 0.015, tufts: chTuft([-0.13, 0.04, -cw / 6], [-1, 0, 0], 0.03).concat(chTuft([-0.13, 0.04, cw / 6], [-1, 0, 0], 0.03)), buttons: [[-0.13, 0.04, -cw / 6, -1, 0, 0, 0.03], [-0.13, 0.04, cw / 6, -1, 0, 0, 0.03]] }); c.rotation.z = -0.16; });   // подушки спинки, чуть откинуты
+  rbox(cx0, 0.12, sz0, sx1, 0.64, sz0 + 0.2, fabric, 0.025);   /* версия 400: у оттоманки вдоль стены спальни тоже подлокотник (третье фото владельца), декоративных подушек нет */
+  [[sx0 + 0.06, sz1 + 0.12, 1], [sx1 - 0.06, sz1 + 0.12, 1], [sx1 - 0.06, sz0 + 0.06, 1], [cx0 + 0.06, sz0 + 0.06, -1], [cx0 + 0.06, oz1 - 0.06, -1]].forEach(function (q) {
+    var lg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.13, 8), legM); lg.position.set(q[0], 0.06, q[1]); lg.rotation.x = 0.18 * q[2]; scene.add(lg); });
   // большой овальный деревянный стол перед диваном
   var top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.05, 48), oak); top.scale.set(0.58, 1, 0.98); top.position.set(9.4, 0.74, 5.22); /* версия 30: чуть правее (к стене террасы); версия 31: на метр ближе к центру комнаты */ scene.add(top);
   var apron = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.08, 48, 1, true), oak); apron.scale.set(0.52, 1, 0.9); apron.position.set(9.4, 0.68, 5.22); scene.add(apron);
   box(9.33, 0, 4.65, 9.47, 0.66, 4.75, oak); box(9.33, 0, 5.69, 9.47, 0.66, 5.79, oak); box(9.38, 0.1, 4.75, 9.42, 0.16, 5.69, oak);
-  // стол с компьютером в углу у окна, светлый стул
-  box(12.0, 0.72, 5.72, 12.62, 0.76, 6.78, oak); box(12.02, 0, 5.74, 12.6, 0.72, 5.8, oak);
-  box(12.5, 0.86, 5.9, 12.54, 1.22, 6.5, chairM); box(12.47, 0.76, 6.17, 12.57, 0.86, 6.23, chairM);       // моноблок
-  box(11.35, 0.44, 6.0, 11.85, 0.52, 6.48, chairM); box(11.3, 0.52, 5.98, 11.4, 0.82, 6.5, chairM);         // стул: сиденье и спинка
-  [[11.4, 6.05], [11.8, 6.05], [11.4, 6.43], [11.8, 6.43]].forEach(function (q) { box(q[0] - 0.02, 0, q[1] - 0.02, q[0] + 0.02, 0.44, q[1] + 0.02, oak); });
+  // стол с компьютером в углу между окнами: настенная дубовая столешница на чёрных тонких ножках, моноблок; стул - мягкая полукруглая спинка (серое букле), тёмный орех
+  (function () { var tx = oakTexture(true); tx.center.set(0.5, 0.5); tx.rotation = Math.PI / 2; tx.repeat.set(1, 0.6); var dm = mat(0xffffff, { map: tx, roughness: 0.72 }), te = oakTexture(true); te.repeat.set(1, 0.08); var de = mat(0xffffff, { map: te, roughness: 0.72 }), top = box(12.08, 0.72, 5.63, 12.64, 0.76, 6.78, [de, de, dm, dm, de, de]); })();   /* версия 407: столешница - тот же дуб, что наличники окон, волокна вдоль длины стола (слово владельца) */   /* версия 401: шире - вплотную к подлокотнику дивана (слово владельца) */
+  // версия 400 (второе фото владельца): под столешницей спереди две чёрные ножки-«шпильки» (по два прута), моноблок с серебристым подбородком, стул - сплошная мягкая подкова спинки, ножки ореха до неё
+  [5.92, 6.68].forEach(function (z) { [-0.05, 0.05].forEach(function (dz) { var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.73, 6), legM); rod.position.set(12.16, 0.36, z + dz / 2); rod.rotation.x = dz * 1.1; scene.add(rod); }); });
+  box(12.47, 0.76, 6.14, 12.62, 0.77, 6.36, alu); box(12.55, 0.77, 6.15, 12.58, 0.83, 6.35, alu);   /* версия 411: подставка ниже и шире (слово владельца) */                                // подставка моноблока
+  box(12.5, 0.82, 5.925, 12.54, 0.87, 6.575, alu); box(12.5, 0.87, 5.925, 12.54, 1.25, 6.575, legM);   /* версия 411: моноблок 27" - 65 см в ширину, подбородок 5 см */                             // подбородок и корпус
+  box(12.495, 0.885, 5.945, 12.5, 1.235, 6.555, scrM);                                                                          // экран к комнате
+  box(12.25, 0.76, 6.04, 12.38, 0.772, 6.44, alu);                                                                            // клавиатура
+  var ch = new THREE.Group(); ch.position.set(11.74, 0, 6.24); scene.add(ch);                                                 // стул спинкой к комнате, лицом к столу
+  var seat = rbox(-0.22, 0.42, -0.22, 0.22, 0.52, 0.22, boucle, 0.035); scene.remove(seat); BOXES.pop(); ch.add(seat);   /* версия 401: сиденье скруглённое */
+  // версия 404 (владелец: «спинка стула более элегантная»): тонкая мягкая лента-подкова 4,5 см, сзади выше (17 см), к концам у подлокотников ниже (9 см) и чуть опускается, кромки скруглены
+  (function () { var N = 40, M = 16, a0 = Math.PI * 0.27, a1 = Math.PI * 1.73, Rm = 0.24, th = 0.045, pos = [], idx = [];
+    for (var i = 0; i <= N; i++) { var t = i / N, aa = a0 + (a1 - a0) * t, k = Math.cos((t - 0.5) * Math.PI), hh = 0.09 + 0.08 * k, yc = 0.62 + 0.05 * k, sc = (i === 0 || i === N) ? 0.001 : 1, rr = Rm + 0.012 * k;
+      for (var j = 0; j < M; j++) { var ph = j / M * Math.PI * 2, cx = Math.cos(ph), sy = Math.sin(ph), u = th / 2 * Math.sign(cx) * Math.pow(Math.abs(cx), 0.55) * sc, v = hh / 2 * Math.sign(sy) * Math.pow(Math.abs(sy), 0.55) * sc;
+        pos.push((rr + u) * Math.cos(aa), yc + v, (rr + u) * Math.sin(aa)); } }
+    for (var i2 = 0; i2 < N; i2++) for (var j2 = 0; j2 < M; j2++) { var p0 = i2 * M + j2, p1 = i2 * M + (j2 + 1) % M, p2 = p0 + M, p3 = p1 + M; idx.push(p0, p2, p1, p1, p2, p3); }
+    var bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); bg.setIndex(idx); bg.computeVertexNormals();
+    var uv = []; for (var q = 0; q < pos.length / 3; q++) uv.push(pos[q * 3] * 3 + pos[q * 3 + 2] * 3, pos[q * 3 + 1] * 3); bg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    var bm = boucle.clone(); bm.side = THREE.DoubleSide; var bk = new THREE.Mesh(bg, bm); ch.add(bk); })();
+  [[0.17, -0.18, 0.45], [0.17, 0.18, 0.45], [-0.19, -0.16, 0.58], [-0.19, 0.16, 0.58]].forEach(function (q) { var lg = new THREE.Mesh(new THREE.BoxGeometry(0.035, q[2], 0.035), walnut); lg.position.set(q[0], q[2] / 2, q[1]); lg.rotation.z = q[0] > 0 ? 0.05 : -0.08; ch.add(lg); });
   function postMat() { if (postMat.m) return postMat.m; var postT = (function () {   // версия 176: столбы террасы цельные, волокна вдоль (слово владельца «однородные вертикальные, не сложенные срубом»)
     var c = document.createElement("canvas"); c.width = 64; c.height = 512; var g = c.getContext("2d"); g.fillStyle = "#d8b07a"; g.fillRect(0, 0, 64, 512);
     var s = 11; function rnd() { s = (s * 16807) % 2147483647; return s / 2147483647; }
@@ -1877,27 +1966,30 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     if (d.strip === "track") {          // «Трек центр» (версия 13): балка по коньку, под ней чёрный трек, три поворотных светильника и три трубки - одна группа
       var by = roofY(RIDGE) - 0.04, bb = by - 0.3, wood2 = mat(0xb48a58), blk = mat(0x1b1c1f, { roughness: 0.5 });
       var beam = logBox(RIDGE - 0.13, bb, 3.0, RIDGE + 0.13, by, 6.9);   // версия 22: брус, как стены beam.userData.dev = d.id;
-      var tr = box(RIDGE - 0.025, bb - 0.04, 3.35, RIDGE + 0.025, bb, 6.55, blk); tr.userData.dev = d.id;
+      var tr = box(RIDGE - 0.025, bb - 0.04, 4.54, RIDGE + 0.025, bb, 6.78, blk);   /* версия 397: трек на 30 % короче; версия 398: прижат к стене террасы (слово владельца) */ tr.userData.dev = d.id;
       var glowM = function () { var m = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: 0x111111, side: THREE.DoubleSide })); m.rotation.x = Math.PI / 2; return m; };
-      [3.9, 4.3, 4.7].forEach(function (z) {             // поворотные светильники
-        var c = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.16, 12), blk); c.position.set(RIDGE, bb - 0.13, z); c.rotation.x = 0.35; c.userData.dev = d.id; scene.add(c);
-        var g = glowM(); g.position.set(RIDGE, bb - 0.215, z + 0.03); g.userData.dev = d.id; scene.add(g); d.strips.push(g);
+      // версия 396: по фото владельца - 9 светильников: по три маленьких поворотных на концах трека (крайние наклонены наружу) и три длинные подвесные трубки на тросах посередине
+      var SP = [[4.63, -0.45], [4.86, -0.2], [5.14, -0.1], [6.28, 0.1], [6.52, 0.2], [6.7, 0.45]], PD = [[5.39, 0.5], [5.73, 0.68], [6.09, 0.5]], TL = 0.5;
+      SP.forEach(function (q) { var z = q[0], tilt = q[1];
+        var st = box(RIDGE - 0.012, bb - 0.07, z - 0.012, RIDGE + 0.012, bb - 0.04, z + 0.012, blk); st.userData.dev = d.id;
+        var c = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.13, 12), blk); c.position.set(RIDGE, bb - 0.13, z); c.rotation.x = -tilt; c.userData.dev = d.id; scene.add(c);
+        var g = glowM(); g.position.set(RIDGE, bb - 0.13 - 0.066 * Math.cos(tilt), z + 0.066 * Math.sin(tilt)); g.rotation.x = Math.PI / 2 - tilt; g.userData.dev = d.id; scene.add(g); d.strips.push(g);
       });
-      [5.5, 5.75, 6.0].forEach(function (z, i) {         // подвесные трубки
-        var len = [0.9, 1.15, 1.0][i], c = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 10), blk); c.position.set(RIDGE, bb - 0.04 - len / 2, z); c.userData.dev = d.id; scene.add(c);
-        var w = new THREE.Mesh(new THREE.CylinderGeometry(0.002, 0.002, 0.01, 4), blk); void w;
-        var g = glowM(); g.position.set(RIDGE, bb - 0.045 - len, z); g.userData.dev = d.id; scene.add(g); d.strips.push(g);
+      PD.forEach(function (q) { var z = q[0], wl = q[1];
+        var w = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, wl, 4), blk); w.position.set(RIDGE, bb - 0.04 - wl / 2, z); scene.add(w);
+        var c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, TL, 12), blk); c.position.set(RIDGE, bb - 0.04 - wl - TL / 2, z); c.userData.dev = d.id; scene.add(c);
+        var g = glowM(); g.position.set(RIDGE, bb - 0.045 - wl - TL, z); g.userData.dev = d.id; scene.add(g); d.strips.push(g);
       });
       d.light.position.set(RIDGE, bb - 1.0, 5.0);
-      // версия 54: у трека направленный свет - луч вниз из каждого светильника (пятно на полу и лёгкий видимый конус)
+      // версия 54: у трека направленный свет - луч вниз из светильника (пятно на полу и лёгкий видимый конус); версия 396: лучи у трёх трубок и у среднего светильника каждой тройки
       d.beams = []; d.cones = [];
-      [[3.9, bb - 0.22, 0.25], [4.3, bb - 0.22, 0.25], [4.7, bb - 0.22, 0.25], [5.5, bb - 0.05 - 0.9, 0.35], [5.75, bb - 0.05 - 1.15, 0.35], [6.0, bb - 0.05 - 1.0, 0.35]].forEach(function (q) {
-        var z = q[0], y = q[1], ang = q[2];
-        var sp = new THREE.SpotLight(0xffffff, 0, 7, ang, 0.55, 1.4); sp.position.set(RIDGE, y, z); sp.target.position.set(RIDGE, 0, z + (y > bb - 0.5 ? 0.35 : 0)); scene.add(sp); scene.add(sp.target); d.beams.push(sp);
+      [[SP[1][0], bb - 0.2, 0.25, -0.35], [SP[4][0], bb - 0.2, 0.25, 0.35], [SP[2][0], bb - 0.2, 0.25, -0.15]].concat(PD.map(function (q) { return [q[0], bb - 0.05 - q[1] - TL, 0.35, 0]; })).forEach(function (q) {
+        var z = q[0], y = q[1], ang = q[2], dz = q[3];
+        var sp = new THREE.SpotLight(0xffffff, 0, 7, ang, 0.55, 1.4); sp.position.set(RIDGE, y, z); sp.target.position.set(RIDGE, 0, z + dz * y); scene.add(sp); scene.add(sp.target); d.beams.push(sp);
         var h = y - 0.02, cone = new THREE.Mesh(new THREE.ConeGeometry(h * Math.tan(ang) * 0.9, h, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1d8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-        cone.position.set(RIDGE, y - h / 2, z + (y > bb - 0.5 ? 0.17 : 0)); if (y > bb - 0.5) cone.rotation.x = -Math.atan2(0.35, h); cone.raycast = function () {}; scene.add(cone); d.cones.push(cone);   /* версия 55: конусы света не перехватывают касания */
+        cone.position.set(RIDGE, y - h / 2, z + dz * h / 2); cone.rotation.x = -Math.atan(dz); cone.raycast = function () {}; scene.add(cone); d.cones.push(cone);   /* версия 55: конусы света не перехватывают касания */
       });
-      [[3.65, 4.95, 0.35], [5.3, 6.2, 1.3]].forEach(function (q) { var hz = new THREE.Mesh(new THREE.BoxGeometry(0.3, q[2], q[1] - q[0]), new THREE.MeshBasicMaterial({ visible: false })); hz.position.set(RIDGE, bb - q[2] / 2, (q[0] + q[1]) / 2); hz.userData.dev = d.id; scene.add(hz); });   /* версия 56: зона касания только вокруг светильников и трубок */   // версия 24: в трек легче попасть
+      [[4.54, 5.24, 0.35], [6.4, 6.78, 0.35], [5.24, 6.25, 1.35]].forEach(function (q) { var hz = new THREE.Mesh(new THREE.BoxGeometry(0.3, q[2], q[1] - q[0]), new THREE.MeshBasicMaterial({ visible: false })); hz.position.set(RIDGE, bb - q[2] / 2, (q[0] + q[1]) / 2); hz.userData.dev = d.id; scene.add(hz); });   /* версия 56: зона касания только вокруг светильников и трубок */   // версия 24: в трек легче попасть
     }
     if (d.strip === "west") led(11.4, RIDGE - 5.6, ye - 0.06, 4.95, 0, true);
     if (d.strip === "east") led(11.4, RIDGE + 5.6, ye - 0.06, 4.95, 0, true);
@@ -1924,7 +2016,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   });
   DEV.forEach(function (d) { if (d.type === "flo") d.spot = [d.p[0], 0.08, d.p[1]]; });
   DEV.forEach(function (d) { if (d.type === "fan" || d.type === "ac" || d.type === "tv" || d.type === "gate" || d.type === "music" || d.type === "atv") d.spot = [d.p[0], d.y, d.p[1]]; });
-  var bedm = box(6.4, 2.5, 0.45, 8.2, 2.72, 2.3, linenM);   /* версия 319: матрас льняной, как в парной */ scene.remove(bedm); roofG.add(bedm);   // матрас на антресоли
+  /* версия 391: матраса на антресоли нет - весь пол палубой (владелец: «ты только меньше половины сделал») */ var bedm = new THREE.Group();   /* версия 319: матрас льняной, как в парной */ scene.remove(bedm); roofG.add(bedm);   // матрас на антресоли
 
   // ---------------------------------------------------------------- метки поверх сцены
   var spots = [];
@@ -1949,7 +2041,8 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   });
   climBed = addSpot("clim", "", [9.75 + T / 2 + 0.05, 2.66, 2.69], function () { if (open && open.id === "ac1") closeSheet(); else openSheet("ac1"); }, function () { return current === "bedroom"; });   // версия 186: над вытяжкой спальни
-  climLiv = addSpot("clim stack", "", [6.05 + T / 2 + 0.05, 2.73, 4.87], function () { if (open && open.id === "ac1") closeSheet(); else openSheet("ac1"); }, function () { return current === "living" || current === "kitchen"; });   // версия 189: на стене между решётками (слово владельца) - кондиционер и CO2 с датчика HDL
+  climLiv = addSpot("clim stack", "", [6.05 + T / 2 + 0.05, 2.73, 4.87], function () { if (open && open.id === "ac1") closeSheet(); else openSheet("ac1"); }, function () { return current === "living" || current === "kitchen"; });
+  climMez = addSpot("clim", "", [6.05 + T / 2 + 0.05, 2.95, 0.5], function () { if (open && open.id === "ac1") closeSheet(); else openSheet("ac1"); }, function () { return current === "mezz"; });   // версия 394: над притоком на антресоли - кондиционер и CO2, как в гостиной   // версия 189: на стене между решётками (слово владельца) - кондиционер и CO2 с датчика HDL
   hoodSpot = addSpot("hood", "", [6.64, 1.36, 1.3], function () { if (open && open.id === "v1") closeSheet(); else openSheet("v1"); }, function () { return current === "kitchen" || current === "living"; });   // версия 201, 209: и из гостиной: на вытяжке - значок, что её можно нажать
   climBath = addSpot("clim", "", [3.05 + T / 2 + 0.05, 2.32, 6.16], function () {}, function () { return current === "bath"; });   // версия 191: над зеркалом - температура с панели 1/152 «Зеркало» (слово владельца «покажи»)
   atvSpot = addSpot("clim", "", [10.06, 0.95, 1.67], function () { if (open && open.id === "atv") closeSheet(); else openSheet("atv"); }, function () { return false; }   /* версия 286: значок «Apple TV» под телевизором убран - касание телевизора и так открывает пульт (слово владельца) */);   /* версия 248: значок только когда Apple TV включена (слово владельца) */   // версия 231: значок Apple TV под телевизором
@@ -2196,12 +2289,14 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     rm = rm || current; DEV.forEach(function (d) { if (d.room !== rm || (d.type !== "cct" && d.type !== "dim")) return; var q = d.light.position, dd = Math.hypot(q.x - p.x, q.z - p.z); if (d.pts) d.pts.forEach(function (t) { dd = Math.min(dd, Math.hypot(t[0] - p.x, t[1] - p.z)); }); if (dd < bd) { bd = dd; best = d.id; } });
     return best;
   }
-  var pickSheet = false, kitchenLow = false;
+  var pickSheet = false, kitchenLow = false, mezzGo = false, livGo = false;
   function tapRoom(x, y) {
     var atvOpen = !$("sheet").hidden && open && open.id === "atv";   /* версия 245: при открытом пульте Apple TV касание светильника и потолка работает, переходов нет */
     if ((!$("sheet").hidden && !atvOpen) || !$("gsheet").hidden) return;
     if (!atvOpen) { var r9 = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((x - r9.left) / r9.width * 2 - 1, -((y - r9.top) / r9.height) * 2 + 1), camera); if (pumpUnder(12)) { openPump(); return; } }   // версия 311: касание насоса с террасы - его страница
-    kitchenLow = false; var id = pickAt(x, y); if (atvOpen) { if (id && byId[id] && (byId[id].type === "cct" || byId[id].type === "dim" || byId[id].type === "group")) quick(byId[id]); else closeSheet(); return; }   /* версия 288: касание мимо пульта (не по светильнику) - пульт сворачивается (слово владельца) */ if (id) { if (pickSheet) openSheet(id); else quick(byId[id]); return; }
+    kitchenLow = false; mezzGo = false; livGo = false; var id = pickAt(x, y); if (atvOpen) { if (id && byId[id] && (byId[id].type === "cct" || byId[id].type === "dim" || byId[id].type === "group")) quick(byId[id]); else closeSheet(); return; }   /* версия 288: касание мимо пульта (не по светильнику) - пульт сворачивается (слово владельца) */ if (id) { if (pickSheet) openSheet(id); else quick(byId[id]); return; }
+    if (mezzGo) { here = null; enter("mezz"); return; }   // версия 389
+    if (livGo) { here = null; enter("living"); return; }   // версия 395
     if (kitchenLow) { here = null; enter("kitchen"); return; }   // версия 209: ниже столешницы - вид кухни с вытяжкой (владелец: «жму под раковиной - попадаю на ракурс с вытяжкой»)   /* версия 200: у вытяжки над плитой касание - окно */
     if (current === "terrace" && !anim) {   // версия 268 (слово владельца): касание края террасы - у крыльца вид на ворота, у озера - на курятник
       var rt = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((x - rt.left) / rt.width * 2 - 1, -((y - rt.top) / rt.height) * 2 + 1), camera);
@@ -2268,6 +2363,10 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     var inKitchen = !kWall && (!current || current === "kitchen" || current === "living" || current === "mezz") && p.x > K.x0 - 0.12 && p.x < K.x1 + 0.12 && p.z > K.z0 - 0.12 && p.z < K.z1 - 0.02 && p.y < H + 0.03 && p.y > 0.92;
     kitchenLow = !kWall && (!current || current === "kitchen" || current === "living" || current === "mezz") && p.x > K.x0 - 0.12 && p.x < K.x1 + 0.12 && p.z > K.z0 - 0.12 && p.z < K.z1 - 0.02 && p.y <= 0.92;   /* версия 209 */   /* версия 208: ниже столешницы - переход, выше - свет кухни (слово владельца) */   /* версия 160: пол кухни - переход, а не свет */
     pickSheet = !!hit.object.userData.sheet;
+    mezzGo = !hit.object.userData.dev && (current === "living" || current === "kitchen") && p.x > 6.0 && p.x < 9.8 && p.z > 2.85 && p.z < 3.45 && p.y > 2.28 && p.y < 3.05;   /* версия 389: брус антресоли и лестница на нём - переход на антресоль (слово владельца) */
+    if (mezzGo) return null;
+    livGo = !hit.object.userData.dev && current === "mezz" && p.x > 6.0 && p.x < 9.8 && p.z > 2.75 && p.z < 3.45 && p.y > 2.45 && p.y < 3.3;   /* версия 395: с антресоли касание того же бруса (и лестницы) - вниз, в гостиную (слово владельца) */
+    if (livGo) return null;
     var id = hit.object.userData.dev || (inKitchen ? TAP.kitchen(p) : kWall ? null : p.y >= H - 0.1 ? (function () { var rc = current === "mezz" ? current : ceilRoom(p); return TAP[rc] ? TAP[rc](p) : nearest(p, rc); })() : null);   // коснулись светильника, кухни или потолка
     return id || null;
   }
@@ -3244,7 +3343,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 388"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 412"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
