@@ -1788,7 +1788,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   // версия 405 (владелец: «диван сильно натянутый; на подушках и на сиденье стяжки, он более мятый»): мягкий брусок из сетки - скруглённые кромки, пухлые грани, стяжки-«галочки» и лёгкие складки
   function softBox(x0, y0, z0, x1, y1, z1, m, o) {
     o = o || {}; var w = Math.abs(x1 - x0), h = y1 - y0, d = Math.abs(z1 - z0), r = Math.min(o.r || 0.03, w / 2 - 0.005, h / 2 - 0.005, d / 2 - 0.005);
-    var sg = function (v) { return Math.max(4, Math.min(72, Math.ceil(v / (o.step || 0.025)))); }, g = new THREE.BoxGeometry(w, h, d, sg(w), sg(h), sg(d)), P = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv;
+    var sg = function (v, st) { return Math.max(2, Math.min(72, Math.ceil(v / (st || o.step || 0.025)))); }, g = new THREE.BoxGeometry(w, h, d, sg(w, o.sx), sg(h, o.sy), sg(d, o.sz)),   /* версия 413: шаг по осям - по толщине крупнее */ P = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv;
     var hx = w / 2, hy = h / 2, hz = d / 2, v = new THREE.Vector3(), inn = new THREE.Vector3(), nn = new THREE.Vector3();
     var segD = function (px, py, pz, a, b) { var ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], L = ax * ax + ay * ay + az * az || 1e-9, t = Math.max(0, Math.min(1, ((px - a[0]) * ax + (py - a[1]) * ay + (pz - a[2]) * az) / L)); var dx = px - a[0] - ax * t, dy = py - a[1] - ay * t, dz = pz - a[2] - az * t; return Math.sqrt(dx * dx + dy * dy + dz * dz); };
     for (var i = 0; i < P.count; i++) {
@@ -1811,6 +1811,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
       var wx = v.x + (x0 + x1) / 2, wy = v.y + (y0 + y1) / 2, wz = v.z + (z0 + z1) / 2;
       if (ay) uv.setXY(i, wx, wz); else if (ax) uv.setXY(i, wz, wy); else uv.setXY(i, wx, wy);
     }
+    if (o.drop) { var ix = g.index.array, keep = []; g.groups.forEach(function (gr, gi) { if (o.drop.indexOf(gi) < 0) for (var q = gr.start; q < gr.start + gr.count; q++) keep.push(ix[q]); }); g.setIndex(keep); g.clearGroups(); }   /* версия 413: невидимые грани (низ, к спинке) не рисуем */
     g.computeVertexNormals(); var mesh = new THREE.Mesh(g, m); mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); scene.add(mesh);
     (o.buttons || []).forEach(function (b) { var bt = new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 6), softBox.btnM || (softBox.btnM = mat(0x6f6455, { roughness: 1 }))); bt.scale.set(b[3] ? 0.45 : 1, b[4] ? 0.45 : 1, b[5] ? 0.45 : 1); var q1 = b[3] ? b[1] / hy : b[0] / hx, q2 = b[5] ? b[1] / hy : b[2] / hz, off = (o.puff || 0) * Math.max(0, 1 - q1 * q1) * Math.max(0, 1 - q2 * q2) - b[6] + 0.006; bt.position.set(b[0] + b[3] * off, b[1] + b[4] * off, b[2] + b[5] * off); mesh.add(bt); });   /* версия 406: пуговица в стяжке */
     BOXES.push([Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), mesh]); return mesh;
@@ -1821,12 +1822,12 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (q) { out.push([p, [p[0] + (ax[0] * q[0] + bx[0] * q[1]) * L, p[1] + (ax[1] * q[0] + bx[1] * q[1]) * L, p[2] + (ax[2] * q[0] + bx[2] * q[1]) * L], depth * 0.45, 0.009]); }); return out; }
   function vTuft(lx, ly, lz) { return [[[lx, ly, lz], [lx + 0.07, ly, lz - 0.06], 0.017], [[lx, ly, lz], [lx + 0.07, ly, lz + 0.06], 0.017]]; }
   var sx0 = 11.7, sx1 = 12.64, cx0 = 10.98, sz0 = 3.08, sz1 = 5.62, oz1 = 4.0;   /* версия 403: диван шире - подлокотник заходит под стол (слово владельца) */ fabric.map.repeat.set(3.5, 3.5); boucle.map.repeat.set(3, 3);
-  rbox(sx0, 0.12, sz0, sx1, 0.25, sz1, fabric, 0.02); (function () { var x0 = sx0 + 0.01, x1 = sx1 - 0.2, z0 = oz1 + 0.01, z1 = sz1, hy = 0.115, cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, tf = []; var bt = []; [0.25, 0.5, 0.75].forEach(function (f) { var pt = [11.93 - cxm, hy, z0 + (z1 - z0) * f - czm]; tf = tf.concat(chTuft(pt, [0, 1, 0], 0.028)); bt.push([pt[0], pt[1], pt[2], 0, 1, 0, 0.028]); }); softBox(x0, 0.24, z0, x1, 0.47, z1, fabric, { r: 0.045, puff: 0.022, puffTop: 0.5, wrinkle: 0.003, tufts: tf, buttons: bt, step: 0.015 }); })();        // основание и сиденье
-  rbox(cx0, 0.12, sz0, sx1 - 0.22, 0.25, oz1, fabric, 0.02); (function () { var x0 = cx0 + 0.01, x1 = sx1 - 0.2, z0 = sz0 + 0.01, z1 = oz1 - 0.01, hy = 0.115, cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, tf = []; var bt = []; [11.5, 12.05].forEach(function (x) { var pt = [x - cxm, hy, (z0 + z1) / 2 + 0.05 - czm]; tf = tf.concat(chTuft(pt, [0, 1, 0], 0.028)); bt.push([pt[0], pt[1], pt[2], 0, 1, 0, 0.028]); }); softBox(x0, 0.24, z0, x1, 0.47, z1, fabric, { r: 0.045, puff: 0.022, puffTop: 0.5, wrinkle: 0.003, tufts: tf, buttons: bt, step: 0.015 }); })(); // оттоманка
+  rbox(sx0, 0.12, sz0, sx1, 0.25, sz1, fabric, 0.02); (function () { var x0 = sx0 + 0.01, x1 = sx1 - 0.2, z0 = oz1 + 0.01, z1 = sz1, hy = 0.115, cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, tf = []; var bt = []; [0.25, 0.5, 0.75].forEach(function (f) { var pt = [11.93 - cxm, hy, z0 + (z1 - z0) * f - czm]; tf = tf.concat(chTuft(pt, [0, 1, 0], 0.028)); bt.push([pt[0], pt[1], pt[2], 0, 1, 0, 0.028]); }); softBox(x0, 0.24, z0, x1, 0.47, z1, fabric, { r: 0.045, puff: 0.022, puffTop: 0.5, wrinkle: 0.003, tufts: tf, buttons: bt, step: 0.02, sy: 0.05, drop: [3] }); })();        // основание и сиденье
+  rbox(cx0, 0.12, sz0, sx1 - 0.22, 0.25, oz1, fabric, 0.02); (function () { var x0 = cx0 + 0.01, x1 = sx1 - 0.2, z0 = sz0 + 0.01, z1 = oz1 - 0.01, hy = 0.115, cxm = (x0 + x1) / 2, czm = (z0 + z1) / 2, tf = []; var bt = []; [11.5, 12.05].forEach(function (x) { var pt = [x - cxm, hy, (z0 + z1) / 2 + 0.05 - czm]; tf = tf.concat(chTuft(pt, [0, 1, 0], 0.028)); bt.push([pt[0], pt[1], pt[2], 0, 1, 0, 0.028]); }); softBox(x0, 0.24, z0, x1, 0.47, z1, fabric, { r: 0.045, puff: 0.022, puffTop: 0.5, wrinkle: 0.003, tufts: tf, buttons: bt, step: 0.02, sy: 0.05, drop: [3] }); })(); // оттоманка
   rbox(sx1 - 0.22, 0.3, sz0, sx1, 0.58, sz1, fabric, 0.02);
   box(sx0 + 0.05, 0.08, sz0 + 0.25, sx1 - 0.05, 0.12, sz1 - 0.05, legM); box(cx0 + 0.05, 0.08, sz0 + 0.25, sx0 + 0.05, 0.12, oz1 - 0.05, legM);   // версия 402: тёмный цоколь под основанием                                                                  // низкая спинка за подушками
   rbox(sx0, 0.12, sz1, sx1, 0.64, sz1 + 0.2, fabric, 0.025);                                                                  // подлокотник
-  [0, 1, 2].map(function (k) { var a0 = sz0 + 0.2, w = (sz1 - a0 + 0.02) / 3; return [a0 + k * (w - 0.01), a0 + k * (w - 0.01) + w];   /* версия 410: подушки вплотную, без зазора (слово владельца) */ }).forEach(function (q) {   /* версия 403: три подушки одного размера */ var cw = q[1] - q[0], c = softBox(sx1 - 0.46, 0.39, q[0], sx1 - 0.2, 0.87, q[1], fabric, { r: 0.06, puff: 0.04, puffTop: 0.12, puffSide: 0.35, puffBottom: 0.3, wrinkle: 0.004, step: 0.015, tufts: chTuft([-0.13, 0.04, -cw / 6], [-1, 0, 0], 0.03).concat(chTuft([-0.13, 0.04, cw / 6], [-1, 0, 0], 0.03)), buttons: [[-0.13, 0.04, -cw / 6, -1, 0, 0, 0.03], [-0.13, 0.04, cw / 6, -1, 0, 0, 0.03]] }); c.rotation.z = -0.16; });   // подушки спинки, чуть откинуты
+  [0, 1, 2].map(function (k) { var a0 = sz0 + 0.2, w = (sz1 - a0 + 0.02) / 3; return [a0 + k * (w - 0.01), a0 + k * (w - 0.01) + w];   /* версия 410: подушки вплотную, без зазора (слово владельца) */ }).forEach(function (q) {   /* версия 403: три подушки одного размера */ var cw = q[1] - q[0], c = softBox(sx1 - 0.46, 0.39, q[0], sx1 - 0.2, 0.87, q[1], fabric, { r: 0.06, puff: 0.04, puffTop: 0.12, puffSide: 0.35, puffBottom: 0.3, wrinkle: 0.004, step: 0.02, sx: 0.05, drop: [0, 3], tufts: chTuft([-0.13, 0.04, -cw / 6], [-1, 0, 0], 0.03).concat(chTuft([-0.13, 0.04, cw / 6], [-1, 0, 0], 0.03)), buttons: [[-0.13, 0.04, -cw / 6, -1, 0, 0, 0.03], [-0.13, 0.04, cw / 6, -1, 0, 0, 0.03]] }); c.rotation.z = -0.16; });   // подушки спинки, чуть откинуты
   rbox(cx0, 0.12, sz0, sx1, 0.64, sz0 + 0.2, fabric, 0.025);   /* версия 400: у оттоманки вдоль стены спальни тоже подлокотник (третье фото владельца), декоративных подушек нет */
   [[sx0 + 0.06, sz1 + 0.12, 1], [sx1 - 0.06, sz1 + 0.12, 1], [sx1 - 0.06, sz0 + 0.06, 1], [cx0 + 0.06, sz0 + 0.06, -1], [cx0 + 0.06, oz1 - 0.06, -1]].forEach(function (q) {
     var lg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.13, 8), legM); lg.position.set(q[0], 0.06, q[1]); lg.rotation.x = 0.18 * q[2]; scene.add(lg); });
@@ -3336,6 +3337,33 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     requestAnimationFrame(frame);
   }
   ui(); requestAnimationFrame(frame);
+  // версия 413: склейка неподвижных деталей - одинаковый материал в одну деталь (по квадратам 6 м, чтобы не рисовать невидимое); меньше деталей за кадр - быстрее на телефоне
+  (function () {
+    var skip = new Set(); var addO = function (v) { if (!v) return; if (v.isObject3D) v.traverse(function (o) { skip.add(o); }); else if (Array.isArray(v)) v.forEach(function (x) { if (x && x.isObject3D) x.traverse(function (o) { skip.add(o); }); }); };
+    DEV.forEach(function (d) { Object.keys(d).forEach(function (k) { var v = d[k]; addO(v); if (v && !v.isObject3D && typeof v === "object" && !Array.isArray(v)) Object.keys(v).forEach(function (k2) { addO(v[k2]); }); }); });
+    [floors, ceilings, plates].forEach(function (a) { a.forEach(function (x) { addO(x && x.isObject3D ? x : x && x.m); }); });
+    POOLS.forEach(function (q) { addO(q.m); }); WASH.forEach(function (q) { addO(q.ms); });
+    if (window.SITE_TREES) SITE_TREES.forEach(function (q) { addO(q.m); addO(q.ex); });   /* деревья, гостевой дом и курятник прячутся сами - не склеивать */
+    if (window.SITE_TM) scene.children.forEach(function (o) { if (o.isMesh && SITE_TM.indexOf(o.material) >= 0) skip.add(o); });
+    var bins = new Map(), before = 0;
+    scene.children.slice().forEach(function (m) {
+      if (!m.isMesh || skip.has(m) || m.children.length || !m.visible || Array.isArray(m.material) || !m.material || m.material.transparent || m.material.visible === false) return;
+      if (Object.keys(m.userData).length || m.hasOwnProperty("raycast") || m.renderOrder || !m.frustumCulled || m.isInstancedMesh) return;
+      var g = m.geometry; if (!g || !g.attributes.position || !g.attributes.normal || !g.attributes.uv || g.morphAttributes.position) return;
+      m.updateMatrixWorld(true); var c = new THREE.Vector3(); g.computeBoundingBox(); g.boundingBox.getCenter(c).applyMatrix4(m.matrixWorld);
+      var key = m.material.uuid + "|" + Math.floor(c.x / 6) + "|" + Math.floor(c.z / 6); if (!bins.has(key)) bins.set(key, []); bins.get(key).push(m);
+    });
+    var made = 0, gone = 0;
+    bins.forEach(function (list) {
+      if (list.length < 2) return; var P = [], N = [], U = [];
+      list.forEach(function (m) { var g = m.geometry.clone(); g.applyMatrix4(m.matrixWorld); if (g.index) g = g.toNonIndexed(); P.push(g.attributes.position.array); N.push(g.attributes.normal.array); U.push(g.attributes.uv.array); });
+      var cat = function (arrs) { var n = 0; arrs.forEach(function (a) { n += a.length; }); var out = new Float32Array(n), o = 0; arrs.forEach(function (a) { out.set(a, o); o += a.length; }); return out; };
+      var mg = new THREE.BufferGeometry(); mg.setAttribute("position", new THREE.BufferAttribute(cat(P), 3)); mg.setAttribute("normal", new THREE.BufferAttribute(cat(N), 3)); mg.setAttribute("uv", new THREE.BufferAttribute(cat(U), 2)); mg.computeBoundingSphere(); mg.computeBoundingBox();
+      var mm = new THREE.Mesh(mg, list[0].material); mm.userData.merged = list.length; scene.add(mm); made++;
+      list.forEach(function (m) { scene.remove(m); gone++; });
+    });
+    window.__merge = { made: made, removed: gone };
+  })();
   roofOn = true; roofG.visible = true; ui();   // версия 381: старт - общий вид с крышей (было: план без крыши, версия 202)
   (function () { var m = /[?&]room=([a-z]+)/.exec(location.search); if (m && ROOMS[m[1]]) setTimeout(function () { enter(m[1]); }, 400); })();   // ?room=sauna - сразу в комнату (для проверки)
 
@@ -3343,7 +3371,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 412"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 413"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
