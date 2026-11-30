@@ -197,6 +197,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 /* лист управления */
 .musp { position: absolute; left: 0; right: 0; bottom: 0; height: min(76dvh, 760px); background: #0f1114; border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; overflow: hidden; display: flex; flex-direction: column; z-index: 6; }   /* версия 297: плеер террасы */
 .musp[hidden] { display: none; }
+#musp { top: 0; height: auto; border-radius: 0; border-top: 0; padding-top: env(safe-area-inset-top); }   /* версия 418: плеер музыки на весь экран (слово владельца) */
 .musp .mh { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 4px 16px; color: var(--muted); font-size: 13px; }
 .musp .mh button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 5px 14px; font-size: 14px; }
 .musp iframe { flex: 1; width: 100%; border: 0; background: #0f1114; }
@@ -3390,7 +3391,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 417"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 418"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце

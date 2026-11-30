@@ -363,6 +363,36 @@ body.embed { padding-top: 4px; } body.embed header h1 { display: none; } body.em
 
   loadP(); poll(); setInterval(function () { if (!document.hidden) poll(); }, 2000);
   // 28.11.2026: усилитель Marantz (зоны терраса и парная) - через службу модели: вкл/выкл, громкость (дБ, как показывает ресивер), без звука
+  // 30.11.2026: колонки AirPlay (свой плеер на компьютере раздаёт один звук синхронно): вкл/выкл и громкость каждой
+  var spkHold = {}, spkDrag = null;
+  function spkMsg(t) { var m = document.getElementById("spk-msg"); m.textContent = t || ""; m.hidden = !t; }
+  function spkSend(id, body) { body.id = id; spkHold[id] = Date.now() + 6000; spkMsg("");
+    return fetch("api/speakers", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "ошибка"); setTimeout(poll, 1500); return j; }); })
+      .catch(function (e) { spkHold[id] = 0; spkMsg(e.message === "Нужен код" ? "Чтобы выбирать колонки, откройте модель по ссылке хозяина." : "Плеер не ответил"); }); }
+  function spkDraw() {
+    if (typeof AIRPLAY === "undefined" || !S || !S.speakers) return;
+    var box = document.getElementById("spk"); box.hidden = false; document.getElementById("spk-h").hidden = false;
+    var pl = S.playback === "play";
+    S.speakers.forEach(function (K) {
+      var row = document.getElementById("sp-" + K.id);
+      if (!row) { row = document.createElement("div"); row.className = "zr"; row.id = "sp-" + K.id;
+        row.innerHTML = '<div class="zh"><span><b></b><small></small></span><button class="zsw" role="switch" aria-label="Играть в этой зоне"></button></div><div class="zv"><input type="range" min="0" max="100" step="1" aria-label="Громкость"><span class="vv"></span></div>';
+        box.appendChild(row);
+        row.querySelector(".zsw").onclick = function () { var k = S.speakers.filter(function (x) { return x.id === K.id; })[0]; k.on = !k.on; spkDraw(); spkSend(K.id, { on: k.on }); };
+        var r = row.querySelector("input");
+        r.oninput = function () { spkDrag = K.id; row.querySelector(".vv").textContent = r.value; };
+        r.onchange = function () { spkDrag = null; var k = S.speakers.filter(function (x) { return x.id === K.id; })[0]; k.vol = +r.value; spkSend(K.id, { vol: +r.value }); };
+      }
+      if (Date.now() < (spkHold[K.id] || 0) && row.dataset.drawn) return;
+      row.dataset.drawn = 1; row.classList.toggle("off", !K.on);
+      var st = !K.on ? "выключена" : !pl ? "включена" : K.status === "ready" ? "играет" : K.status === "stopped" || K.status === "error" ? "нет связи" : "подключается";
+      if (K.on && K.kind === "zone") st += K.db == null ? " · без звука" : " · " + String(K.db).replace(".", ",") + " дБ";
+      row.querySelector("b").textContent = K.name; row.querySelector("small").textContent = st;
+      row.querySelector(".zsw").classList.toggle("on", !!K.on); row.querySelector(".zsw").setAttribute("aria-checked", K.on ? "true" : "false");
+      var r2 = row.querySelector("input"); if (spkDrag !== K.id) { r2.value = K.vol; row.querySelector(".vv").textContent = K.vol; }
+    });
+  }
   var AMP = null, ampHold = {}, ampDrag = null;
   function ampMsg(t) { var m = document.getElementById("amp-msg"); m.textContent = t || ""; m.hidden = !t; }
   function ampSend(zone, body) { ampHold[zone] = Date.now() + 180000; ampMsg(""); return Promise.resolve(); }   /* на сайте - только картинка */
@@ -391,11 +421,12 @@ body.embed { padding-top: 4px; } body.embed header h1 { display: none; } body.em
       var r2 = row.querySelector("input"); r2.max = Z.maxDb; if (ampDrag !== z) { r2.value = Z.vol == null ? -60 : Z.vol; row.querySelector(".vv").textContent = fdb(Z.vol); }
     });
   }
+  if (typeof AIRPLAY !== "undefined") { ["amp-h", "amp", "amp-msg"].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = "none"; }); }
   function ampPoll() { fetch("https://allvision.by/kp/2k7telhfa595w4bffm1b/state.json?t=" + Date.now()).then(function (r) { return r.json(); }).then(function (j) { var a = j.avr && j.avr.ok ? j.avr : { ok: true, main: { name: "Терраса", vol: 9.5, maxDb: 14.5 }, z2: { name: "Парная", vol: -6, maxDb: 4 } };
       if (a && a.ok && AMP && AMP.ok) ["main", "z2"].forEach(function (z) { if (Date.now() < (ampHold[z] || 0)) { a[z] = AMP[z]; } });
       a.main.on = true; a.z2.on = true; AMP = a; ampDraw(); }).catch(function () {}); }
   ampPoll(); setInterval(function () { if (!document.hidden) ampPoll(); }, 3000);
-  if (/[?&]amp=1/.test(location.search)) setTimeout(function () { var h = document.getElementById("amp-h"); if (h) h.scrollIntoView({ block: "start" }); }, 300);
+  if (/[?&]amp=1/.test(location.search)) setTimeout(function () { var h = document.getElementById(typeof AIRPLAY !== "undefined" ? "spk-h" : "amp-h"); if (h) h.scrollIntoView({ block: "start" }); }, 300);
   setInterval(function () { if (!document.hidden) loadR(false); }, 10000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
   loadR(true).then(load);
