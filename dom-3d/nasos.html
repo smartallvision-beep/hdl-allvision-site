@@ -156,7 +156,7 @@ summary { color:var(--muted); font-size:14px; cursor:pointer; }
   <div class="note" id="pLbl"></div>
   <div class="grid">
     <div class="card"><div class="lbl">За период</div><div class="t" id="mK" style="font-size:22px">—</div><div class="lbl" id="mB"></div></div>
-    <div class="card"><div class="lbl">В среднем в сутки</div><div class="t" id="mD" style="font-size:22px">—</div><div class="lbl cold" id="mO"></div></div>
+    <div class="card"><div class="lbl" id="mDl">В среднем в сутки</div><div class="t" id="mD" style="font-size:22px">—</div><div class="lbl cold" id="mO"></div></div>
     <div class="card"><div class="lbl">Пик мощности</div><div class="t" id="mP" style="font-size:22px">—</div><div class="lbl" id="mPt"></div></div>
     <div class="card"><div class="lbl">Компрессор работал</div><div class="t" id="mR" style="font-size:22px">—</div><div class="lbl" id="mRs"></div></div>
   </div>
@@ -238,8 +238,9 @@ function drawNow() {
   else { $("sup").classList.remove("paused"); $("ret").style.cssText = ""; $("supL").hidden = $("retL").hidden = false; $("sup").textContent = nf(n.sup) + "°"; $("ret").textContent = nf(n.ret) + "°"; }
   $("dhwLbl").textContent = "Бак ГВС" + (dhwNow ? " · греется" : "");
   $("dhwFlow").textContent = dhwNow ? "в бак " + nf(n.sup) + "° · из бака " + nf(n.ret) + "°" : "";
-  $("sph").textContent = (cooling(n) ? n.spc : n.sph) != null ? (cooling(n) ? n.spc : n.sph) + "°" : "—";
-  $("dhw").textContent = nf(n.dhw) + "°"; $("spd").textContent = n.spd != null ? n.spd + "°" : "—";
+  // 03.12.2026: показываем рабочую уставку насоса (772 по режимам, от сборщика: wHeat, wCool, wDhw), а не значение из меню 6400-6403
+  const wh = cooling(n) ? n.wCool : n.wHeat; $("sph").textContent = wh != null ? wh + "°" : "—";
+  $("dhw").textContent = nf(n.dhw) + "°"; $("spd").textContent = n.wDhw != null ? n.wDhw + "°" : "—";
   $("out").textContent = (n.out > 0 ? "+" : "") + nf(n.out) + "°";
   $("outS").textContent = n.hum != null ? "влажность " + Math.round(n.hum) + " %" : "";
   const t = D.today; $("todayK").textContent = t && t.kwh != null ? nf(t.kwh, 1) + " кВт·ч" : "—"; $("todayB").textContent = t && t.byn != null ? "≈ " + nf(t.byn, 2) + " BYN" : "";
@@ -317,6 +318,12 @@ function openSheet(what) {
     $("shBody").onclick = e => { const b = e.target.closest("button"); if (!b) return; ED.val = +b.dataset.m; drawSheet(); };
   } else {
     const nm = { heat: "Уставка отопления", cool: "Уставка охлаждения", dhw: "Уставка ГВС" }[what];
+    const work = { heat: n.wHeat, cool: n.wCool, dhw: n.wDhw }[what];
+    if (work != null && work !== n[key]) {   // 03.12.2026: насос держит не значение меню (погодная кривая) - показываем только рабочее, записи нет
+      ED = { what, was: work, val: work, auto: true }; $("shT").textContent = nm;
+      $("shS").textContent = "Насос сейчас держит " + work + "°. Уставку считает погодная кривая по уличной температуре, поэтому здесь она не меняется.";
+      $("shBody").innerHTML = `<div class="step"><b id="shV"></b></div>`; drawSheet(); $("shOk").textContent = "Задаёт погодная кривая"; $("sheet").classList.remove("hidden"); return;
+    }
     $("shT").textContent = nm; $("shS").textContent = `допустимо ${LIM[what][0]}–${LIM[what][1]} °C · по шагу 1 °C`;
     $("shBody").innerHTML = `<div class="step"><button data-d="-1">−</button><b id="shV"></b><button data-d="1">+</button></div>`;
     $("shBody").onclick = e => { const b = e.target.closest("button"); if (!b) return; ED.val = Math.min(LIM[what][1], Math.max(LIM[what][0], ED.val + +b.dataset.d)); drawSheet(); };
@@ -361,10 +368,12 @@ async function loadMeter() {
   try { M = await api(`/history?from=${f}&to=${t}`); } catch (e) { $("mNote").textContent = e.message; return; }
   $("pLbl").textContent = f === t ? (f === iso(new Date()) ? "Сегодня, " : WD[new Date(f).getDay()] + " ") + dfmt(f) : `${dfmt(f)} — ${dfmt(t)}`;
   $("mK").textContent = nf(M.kwh, 1) + " кВт·ч"; $("mB").textContent = "≈ " + nf(M.byn, 2) + " BYN";
-  $("mD").textContent = M.perDay != null && PER !== "day" ? nf(M.perDay, 1) + " кВт·ч" : (PER === "day" ? "—" : "—");
-  $("mO").textContent = M.out != null ? "улица в среднем " + (M.out > 0 ? "+" : "") + nf(M.out) + "°" : "";
-  if (PER !== "day" && M.perDay != null) $("mO").textContent = "≈ " + nf(M.perDay * M.tariff, 2) + " BYN · " + $("mO").textContent;
-  $("mP").textContent = M.peak ? nf(M.peak.P, 2) + " кВт" : "—";
+  // 03.12.2026, как на aokol.by: за один день - в среднем в час, за несколько - в сутки по часам записи (неполный день не занижает), без прочерков
+  const ch = M.coverH || 0, day1 = f === t, avg = day1 ? (ch > 0.5 ? M.kwh / ch : null) : (ch > 6 ? M.kwh / ch * 24 : M.perDay);
+  $("mDl").textContent = day1 ? "В среднем в час" : "В среднем в сутки";
+  $("mD").textContent = avg != null ? nf(avg, day1 ? 2 : 1) + " кВт·ч" : "нет данных";
+  $("mO").textContent = [avg != null ? "≈ " + nf(avg * M.tariff, 2) + " BYN " + (day1 ? "в час" : "в сутки") : "", M.out != null ? "улица " + (M.out > 0 ? "+" : "") + nf(M.out) + "°" : ""].filter(Boolean).join(" · ");
+  $("mP").textContent = M.peak ? nf(M.peak.P, 2) + " кВт" : "нет данных";
   $("mPt").textContent = M.peak ? new Date(M.peak.ts).toLocaleString("ru", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   $("mR").textContent = M.runH < 1 ? Math.round(M.runH * 60) + " мин" : nf(M.runH, 1) + " ч"; $("mRs").textContent = M.runShare != null ? M.runShare + " % времени" : "";
   $("mNote").textContent = (M.first ? (window.NASOS_DEMO ? `История — с ${dfmt(M.first)}.` : `История — с ${dfmt(M.first)} (с запуска сборщика, прошлое не восстановить).`) : "Истории ещё нет.") + (M.total ? ` Счётчик всего: ${nf(M.total, 1)} кВт·ч.` : "") + ` Тариф ${String(M.tariff).replace(".", ",")} BYN за кВт·ч.`;
@@ -402,8 +411,11 @@ $("cTo").value = iso(new Date()); { const f = new Date(); f.setDate(f.getDate() 
 function tab(m) { $("scrPump").classList.toggle("hidden", m); $("scrMeter").classList.toggle("hidden", !m); $("tPump").classList.toggle("on", !m); $("tMeter").classList.toggle("on", m); $("title").textContent = m ? "Счётчик" : "Тепловой насос"; if (m) loadMeter(); try { localStorage.setItem("nasosTab", m ? "m" : "p"); } catch { /* */ } }
 $("rf").onclick = () => location.reload();
 { const edge = () => { const tb = document.querySelector(".tabs"), y = window.scrollY, end = document.documentElement.scrollHeight - window.innerHeight;   // 24.11.2026 (владелец): при прокрутке вкладки уходят, видны только в начале страницы
-    tb.classList.toggle("away", y > 30); };   /* уточнение владельца: меню видно только в самом начале страницы */
-  window.addEventListener("scroll", edge, { passive: true }); window.addEventListener("resize", edge); }   // обновить страницу целиком (страница может быть сохранена на экран «Домой» - там нет строки браузера)
+    /* 03.12.2026: вкладки видны, только когда под ними нет содержимого (в начале короткой страницы и в самом конце, над нижним отступом) - раньше в начале закрывали низ графика */
+    const bot = innerHeight - (parseFloat(getComputedStyle(tb).bottom) || 12), r = { top: bot - tb.offsetHeight, bottom: bot }, scr = $("scrPump").classList.contains("hidden") ? $("scrMeter") : $("scrPump");
+    const hit = [...scr.querySelectorAll(".card, .grid > *, .seg, .note, details, .state, .cal, .pop, .err")].some(el => { if (!el.offsetParent) return false; const q = el.getBoundingClientRect(); return q.bottom > r.top - 6 && q.top < r.bottom && q.height > 0; });
+    tb.classList.toggle("away", hit); };
+  window.addEventListener("scroll", edge, { passive: true }); window.addEventListener("resize", edge); window.EDGE = edge; setInterval(edge, 700); }   // обновить страницу целиком (страница может быть сохранена на экран «Домой» - там нет строки браузера)
 $("tPump").onclick = () => tab(false); $("tMeter").onclick = () => tab(true);
 try { if (localStorage.getItem("nasosTab") === "m") tab(true); } catch { /* */ }
 loadNow(); setInterval(() => { if (!document.hidden && !$("scrPump").classList.contains("hidden")) loadNow(); }, 5000);
