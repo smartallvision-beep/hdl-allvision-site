@@ -34,7 +34,7 @@ body { padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-ins
 .state { display:block; width:100%; border:0; border-radius:20px; padding:9px 12px; margin-bottom:10px; background:var(--okbg); color:var(--ok); font:15px var(--font); text-align:center; cursor:pointer; }
 .state.stop { background:var(--card); color:var(--muted); }
 .state b { display:block; font-size:19px; margin-bottom:2px; }   /* версия ГВС 24.11: что греет сейчас - крупно */
-.state.dhw { background:#3a2a17; color:var(--warm); } .state.heat { background:#3a1a22; color:var(--accent); }
+.state.dhw { background:#3a2a17; color:var(--warm); } .state.dis { background:#3d1717; color:#ff7a6b; } .state.heat { background:#3a1a22; color:var(--accent); }
 .card.act { box-shadow:inset 0 0 0 2px var(--accent); } .card.act.w { box-shadow:inset 0 0 0 2px var(--warm); }
 .paused { color:var(--muted) !important; font-size:20px !important; }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
@@ -197,7 +197,7 @@ window.NASOS_API = async function (p, b) {
   if (p.startsWith("/history")) { const q = new URLSearchParams(p.split("?")[1]); return demoHistory(q.get("from"), q.get("to")); }
   const live = await getJ("live.json"), h = +(new URLSearchParams(p.split("?")[1] || "").get("h")) || 3, since = Date.now() - h * 3600e3, cut = (live.s1[0] || {}).ts || 1e15;
   const s = (FULL.series || []).filter(x => x.ts >= since && x.ts < cut).concat(live.s1 || []).filter(x => x.ts >= since);
-  return { now: live.now, ok: Date.now() - live.at < 180000, err: null, today: live.today, tariff: live.tariff, limits: {}, series: s };
+  return { now: live.now, ok: Date.now() - live.at < 180000, err: null, today: live.today, ten: live.ten, tariff: live.tariff, limits: {}, series: s };
 };
 </script>
 <script>
@@ -228,25 +228,31 @@ function drawNow() {
   const sg = $("sag"); if (n.U != null && n.U < 230) { sg.textContent = "· −" + Math.round(230 - n.U) + " В от 230"; sg.className = "sag" + (n.U < 200 ? " b" : n.U < 220 ? " w" : ""); } else sg.textContent = "";
   // 24.11.2026 (владелец): трёхходовой клапан и приоритет ГВС - показываем, что греется сейчас; во время нагрева бака подача насоса идёт в бак, а не в дом
   const st = $("state"), run = n.run && n.rps > 0, dhwNow = run && n.mode === 4, heatNow = run && (n.mode === 3 || n.mode === 2);
-  const what = !run ? "Насос в режиме ожидания" : dhwNow ? "Насос в работе · греет бак ГВС" : n.mode === 2 ? "Насос в работе · охлаждает дом" : heatNow ? "Насос в работе · греет отопление" : "Насос в работе";
+  // 05.12.2026: дезинфекция бака (по расписанию насоса), ТЭН бака - по команде насоса на реле, энергия ТЭНа = счётчик минус насос
+  const dis = n.dis === 1, ten = D.ten || {}, cy = ten.cur;
+  const what = dis ? "Дезинфекция бака · " + (n.tbh ? "ТЭН греет" + (n.tenKw ? " " + nf(n.tenKw, 1) + " кВт" : "") : dhwNow ? "насос греет бак" : "ждёт нагрева") : !run ? "Насос в режиме ожидания" : dhwNow ? "Насос в работе · греет бак ГВС" : n.mode === 2 ? "Насос в работе · охлаждает дом" : heatNow ? "Насос в работе · греет отопление" : "Насос в работе";
   const both = n.m === 5 || n.m === 6;
-  st.innerHTML = "<b>" + what + "</b>" + (MODES[n.m] || "режим ?") + (both ? " · приоритет ГВС" : "") + (run ? " · компрессор " + nf(n.rps, 0) + " об/с" : "") + (window.NASOS_DEMO ? "" : "  ✎");
-  st.className = "state" + (!run ? " stop" : dhwNow ? " dhw" : " heat");
+  st.innerHTML = "<b>" + what + "</b>" + (MODES[n.m] || "режим ?") + (both ? " · приоритет ГВС" : "") + (run ? " · компрессор " + nf(n.rps, 0) + " об/с" : "") + (dis && cy ? " · за цикл " + nf(cy.kwh, 2) + " кВт·ч ≈ " + nf(cy.byn, 2) + " BYN" : "") + (window.NASOS_DEMO ? "" : "  ✎");
+  st.className = "state" + (dis ? " dis" : !run ? " stop" : dhwNow ? " dhw" : " heat");
   $("cHeat").className = "card" + (heatNow ? " act" : ""); $("cDhw").className = "card" + (dhwNow ? " act w" : "");
   $("heatLbl").textContent = (cooling(n) ? "Охлаждение" : "Отопление") + (dhwNow ? " · пауза" : "");
   if (dhwNow) { $("sup").textContent = "пауза"; $("sup").classList.add("paused"); $("ret").textContent = "вода идёт в бак, дом ждёт"; $("ret").style.cssText = "color:var(--muted);font-size:13px"; $("supL").hidden = $("retL").hidden = true; }
   else { $("sup").classList.remove("paused"); $("ret").style.cssText = ""; $("supL").hidden = $("retL").hidden = false; $("sup").textContent = nf(n.sup) + "°"; $("ret").textContent = nf(n.ret) + "°"; }
-  $("dhwLbl").textContent = "Бак ГВС" + (dhwNow ? " · греется" : "");
+  $("dhwLbl").textContent = "Бак ГВС" + (dis ? " · дезинфекция" : dhwNow ? " · греется" : "");
   $("dhwFlow").textContent = dhwNow ? "в бак " + nf(n.sup) + "° · из бака " + nf(n.ret) + "°" : "";
   // 03.12.2026: показываем рабочую уставку насоса (772 по режимам, от сборщика: wHeat, wCool, wDhw), а не значение из меню 6400-6403
   const wh = cooling(n) ? n.wCool : n.wHeat; $("sph").textContent = wh != null ? wh + "°" : "—";
   $("dhw").textContent = nf(n.dhw) + "°"; $("spd").textContent = n.wDhw != null ? n.wDhw + "°" : "—";
   $("out").textContent = (n.out > 0 ? "+" : "") + nf(n.out) + "°";
   $("outS").textContent = n.hum != null ? "влажность " + Math.round(n.hum) + " %" : "";
-  const t = D.today; $("todayK").textContent = t && t.kwh != null ? nf(t.kwh, 1) + " кВт·ч" : "—"; $("todayB").textContent = t && t.byn != null ? "≈ " + nf(t.byn, 2) + " BYN" : "";
+  const t = D.today; $("todayK").textContent = t && t.kwh != null ? nf(t.kwh, 1) + " кВт·ч" : "—"; $("todayB").textContent = (t && t.byn != null ? "≈ " + nf(t.byn, 2) + " BYN" : "") + (t && t.tenKwh > 0 ? " · ТЭН " + nf(t.tenKwh, 1) + " кВт·ч" : "");
   $("kv").innerHTML = [["Мощность компрессора", nf(n.pc, 2) + " кВт"], ["Расчёт по насосу (1337 × 1325)", n.vin && n.iin != null ? nf(n.vin * n.iin / 1000, 2) + " кВт" : "—"],
     ["Напряжение на инверторе", nf(n.vin) + " В"], ["Ток инвертора", nf(n.iin) + " А"], ["cos φ", nf(n.pf, 2)], ["Частота сети", nf(n.f, 1) + " Гц"],
     ["Частота компрессора", n.hz ?? "—"], ["Уставка текущего режима (772)", nf(n.sp) + "°"], ["Счётчик всего", nf(n.kwh, 1) + " кВт·ч"],
+    ["ТЭН бака сейчас", n.tbh ? "включён · " + nf(n.tenKw, 2) + " кВт" : "выключен"],
+    ["Дезинфекция по расписанию", ten.sched ? (ten.sched.on ? ["вс", "пн", "вт", "ср", "чт", "пт", "сб"][ten.sched.wd] + " " + String(ten.sched.h).padStart(2, "0") + ":" + String(ten.sched.mi).padStart(2, "0") : "выключена") : "—"],
+    ["Прошлая дезинфекция", ten.last ? new Date(ten.last.start).toLocaleString("ru", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) + " · ТЭН " + ten.last.tenMin + " мин · " + nf(ten.last.kwh, 2) + " кВт·ч" : "—"],
+    ["ТЭН всего (с 05.12)", nf(ten.total, 1) + " кВт·ч"],
     ["Обновлено", n.ts ? new Date(n.ts).toLocaleTimeString("ru") : "—"]].map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join("");
   drawSeries(D.series || []); drawCheck(D.series || []);
 }
@@ -261,6 +267,12 @@ function drawSeries(s) {
   const pv = P.map(x => x.v).filter(v => v != null), sv = S.map(x => x.v).filter(v => v != null);
   const pHi = Math.max(1, Math.ceil(Math.max(0, ...pv))), sLo = Math.floor(Math.min(...sv, 99)) - 1, sHi = Math.ceil(Math.max(...sv, 0)) + 1;
   line($("chP"), P, 0, pHi, "#e8526f"); line($("chS"), S, sLo, sHi, "#f0a35e");
+  if (s.length > 1 && s.some(x => x.ds || x.ten)) {   // 05.12.2026: дезинфекция бака - полоса, мощность ТЭНа - красная линия
+    const t0 = s[0].ts, t1 = s[s.length - 1].ts, X = ts => ((ts - t0) / (t1 - t0 || 1) * 300).toFixed(1), Y = v => (88 - v / pHi * 84 + 2).toFixed(1);
+    let segs = [], cur = []; s.forEach(x => { if (x.ds) cur.push(x); else if (cur.length) { segs.push(cur); cur = []; } }); if (cur.length) segs.push(cur);
+    $("chP").insertAdjacentHTML("afterbegin", segs.map(g => `<rect x="${X(g[0].ts)}" y="0" width="${Math.max(2, X(g[g.length - 1].ts) - X(g[0].ts))}" height="90" fill="#ff5a4a" opacity=".14"/>`).join(""));
+    if (s.some(x => x.ten)) $("chP").insertAdjacentHTML("beforeend", `<polyline fill="none" stroke="#ff5a4a" stroke-width="2.4" vector-effect="non-scaling-stroke" points="${s.map(x => X(x.ts) + "," + Y(x.ten || 0)).join(" ")}"/>`);
+  }
   if (s.some(x => x.md === 4)) {   // участки нагрева бака - другим цветом
     const t0 = s[0].ts, t1 = s[s.length - 1].ts, X = ts => ((ts - t0) / (t1 - t0 || 1) * 300).toFixed(1), Y = v => (88 - (v - sLo) / (sHi - sLo || 1) * 84 + 2).toFixed(1);
     let segs = [], cur = []; s.forEach((x, i) => { if (x.md === 4 && x.sup != null) { if (!cur.length && i > 0 && s[i - 1].sup != null) cur.push(s[i - 1]); cur.push(x); } else if (cur.length) { if (x.sup != null) cur.push(x); segs.push(cur); cur = []; } }); if (cur.length) segs.push(cur);
@@ -300,7 +312,7 @@ function pick(e) {   // касание графика - значение в то
   const x = Math.min(1, Math.max(0, ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width));
   const t = s[0].ts + x * (s[s.length - 1].ts - s[0].ts); let b = s[0]; for (const p of s) if (Math.abs(p.ts - t) < Math.abs(b.ts - t)) b = p;
   for (const id of ["chPc", "chSc"]) { const l = document.getElementById(id); if (l) { l.setAttribute("x1", x * 300); l.setAttribute("x2", x * 300); } }
-  $("axPt").classList.add("on", "grow"); $("axPt").textContent = new Date(b.ts).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }) + " · " + nf(b.P, 2) + " кВт · " + (b.md === 4 ? "в бак " : "подача ") + nf(b.sup) + "°";
+  $("axPt").classList.add("on", "grow"); $("axPt").textContent = new Date(b.ts).toLocaleTimeString("ru", { hour: "2-digit", minute: "2-digit" }) + " · " + nf(b.P, 2) + " кВт · " + (b.md === 4 ? "в бак " : "подача ") + nf(b.sup) + "°" + (b.ds ? " · дезинфекция" + (b.ten ? ", ТЭН " + nf(b.ten, 2) + " кВт" : "") : "");
 }
 for (const ev of ["pointerup", "pointercancel", "touchend", "touchcancel"]) addEventListener(ev, () => { $("axPt").classList.remove("grow"); $("kPt").classList.remove("grow"); });
 for (const id of ["chP", "chS"]) { $(id).addEventListener("pointerdown", pick); $(id).addEventListener("pointermove", e => e.buttons && pick(e)); $(id).addEventListener("touchmove", pick, { passive: true }); }
