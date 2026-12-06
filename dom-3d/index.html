@@ -2812,10 +2812,10 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     });
     if (musSpot) { var Mu = LIVE.music, play = !!(Mu && Mu.ok && Mu.playback === "play"); musSpot.el.classList.toggle("on", play);
       /* версия 420: обложка того, что играет (из «Музыки AirPlay», просьба владельца) - вместо ♪; под станцией песня; на https-странице только https-обложки */
-      var mArt = Mu && Mu.ok && Mu.art && (location.protocol !== "https:" || /^https:/.test(Mu.art)) ? Mu.art : "", mI = musSpot.el.querySelector("i");
+      var mArt = ""   /* версия 421 (владелец): на ярлыке остаётся пиктограмма ♪, обложку не ставим */, mI = musSpot.el.querySelector("i");
       if (mI.dataset.art !== mArt) { mI.dataset.art = mArt; mI.textContent = mArt ? "" : "♪"; if (mArt) { var mIm = new Image(); mIm.alt = ""; mIm.onerror = function () { mI.dataset.art = "bad"; mI.textContent = "♪"; musSpot.el.classList.remove("art"); }; mIm.src = mArt; mI.appendChild(mIm); } }
-      musSpot.el.classList.toggle("art", !!mArt && mI.dataset.art !== "bad");
-      var mSp = musSpot.el.querySelector("span"), mTxt = play ? (Mu.station || "Музыка") : "Музыка", mSong = play && Mu.song ? Mu.song.replace(/ - /, " — ") : "";
+      musSpot.el.classList.remove("art");
+      var mSp = musSpot.el.querySelector("span"), mTxt = play ? (Mu.station || "Музыка") : "Музыка", mSong = "";
       if (mSp.dataset.t !== mTxt + "|" + mSong) { mSp.dataset.t = mTxt + "|" + mSong; mSp.textContent = mTxt; if (mSong) { var mSm = document.createElement("small"); mSm.textContent = mSong; mSp.appendChild(mSm); } }   /* версия 319: плеер стоит - просто «Музыка» (раньше «Режим трансляции · пауза») */ }
     DEV.forEach(function (d) { if (d.fanSpot) { d.fanSpot.el.textContent = String(d.lvl);   /* версия 120: только цифра */ d.fanSpot.el.classList.toggle("on", d.lvl > 0); } if (d.fanCap && d.fanCap.v !== d.lvl) { var fc = d.fanCap, x = fc.c; fc.v = d.lvl; fc.m.visible = d.lvl > 0; x.fillStyle = "#0b1a26"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#2f9be8"; x.lineWidth = 6; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.stroke(); x.fillStyle = "#7fd3ff"; x.shadowColor = "#2f9be8"; x.shadowBlur = 14; x.font = "bold 78px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "bold " + (d.lvl >= 8 || d.lvl <= 1 ? 44 : 78) + "px Arial, sans-serif"; x.fillText(d.lvl >= 8 ? "max" : d.lvl <= 1 ? "min" : String(d.lvl), 64, 68); x.shadowBlur = 0; fc.t.needsUpdate = true; if (d.fanSpr) { var sp = d.fanSpr, y2 = sp.c; sp.s.visible = d.lvl > 0; y2.clearRect(0, 0, 128, 96); y2.fillStyle = dim && dim.fan && dim.d === d ? "#d32f2f" : "#083a73";   /* версия 133: пока меняем - красная */ y2.shadowBlur = 0;   /* версия 156: без белой обводки вокруг цифры (слово владельца) */   /* версия 123: тёмно-синяя цифра с белой обводкой - читается на дереве */ var tx2 = d.lvl >= 8 ? "max" : d.lvl <= 1 ? "min" : String(d.lvl); y2.font = "bold " + (d.lvl >= 8 || d.lvl <= 1 ? 54 : 80) + "px Arial, sans-serif"; y2.textAlign = "center"; y2.textBaseline = "middle"; y2.fillText(tx2, 64, 52);   /* версия 122: на последней скорости - max */ sp.t.needsUpdate = true; } } if (d.fanGlow) d.fanGlow.emissive.setHex(d.lvl > 0 ? 0x1d6fb8 : 0x000000); if (d.fanM && !d.fanGlow) { d.fanM.color.setHex(d.lvl > 0 ? 0x2f9be8 : 0x8e8f91); d.fanM.emissive.setHex(d.lvl > 0 ? 0x0b4f86 : 0x000000); } d.spotRef.el.classList.toggle("on", isOn(d)); if (d.type === "flo") [d.spotRef].concat(d.extra || []).forEach(function (e) { e.el.textContent = d.off ? "выкл" : d.set + "°"; e.el.classList.add("flo"); e.el.classList.toggle("on", isOn(d)); e.el.classList.toggle("off", !!d.off); }); });
   }
@@ -3402,7 +3402,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
   function badge() {
     var b = $("live");
     if (!LIVE.on) { b.textContent = "Образец · версия 359"; b.className = "demo"; return; }
-    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 420"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
+    b.innerHTML = (LIVE.ok ? "<span class=\"lt\">Дом на связи · </span>" : "<span class=\"lt\">Нет связи с домом · </span>") + "в. 421"; b.title = LIVE.ok ? "Дом на связи" : "Нет связи с домом";
     b.className = "demo " + (LIVE.ok ? "ok" : "bad");
   }
   // версия 51: где сейчас телевизор и штора - по времени последней команды (служба помнит её время): ещё едут - с середины хода, доехали - в конце
