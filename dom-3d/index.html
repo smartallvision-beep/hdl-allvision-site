@@ -2858,7 +2858,7 @@ window.VIEW_ONLY = true;   /* на дом команды не уходят; на
     tip(g.name + " · " + k + " K"); gFill(); ui(); });   /* версия 383: оттенок белого всей группе */
   setInterval(function () { if (!$("gsheet").hidden) gFill(); }, 1000);
   function openSheet(id) {
-    if ((id === "music" || id === "amp") && LIVE.on) { closeSheet(); open = byId[id]; var mf = $("musp-f"), want = "music.html?embed=1"; if (!mf.src || mf.getAttribute("src") !== want) mf.src = want; $("musp").hidden = false; $("dock").hidden = true; document.body.classList.add("sheet-open"); return; }   // версия 297 (владелец: «добавим [новый плеер] на террасу»): вместо окна «Музыка» - плеер /music целиком
+    if ((id === "music" || id === "amp") && LIVE.on) { closeSheet(); open = byId[id]; var mf = $("musp-f"), want = "music.html?embed=1&b=mxcg6n4k"; if (!mf.src || mf.getAttribute("src") !== want) mf.src = want; $("musp").hidden = false; $("dock").hidden = true; document.body.classList.add("sheet-open"); return; }   // версия 297 (владелец: «добавим [новый плеер] на террасу»): вместо окна «Музыка» - плеер /music целиком
     var d = byId[id]; open = d; var light = d.type === "cct" || d.type === "dim";
     $("s-name").firstChild.nodeValue = d.name; $("s-room").textContent = ROOMS[d.room].name;
     var info = d.type === "fan" || d.type === "ac" || d.type === "tv" || d.type === "gate" || (d.type === "cur" && LIVE.on);
