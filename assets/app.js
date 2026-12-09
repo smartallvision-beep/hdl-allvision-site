@@ -231,6 +231,12 @@
     document.addEventListener("click", ev => { if (!mega.hidden && !mega.contains(ev.target)) setMega(false); });
     document.addEventListener("keydown", ev => { if (ev.key === "Escape") setMega(false); });
     $("[data-mega-back]")?.addEventListener("click", () => setMega(false));
+    // прокрутка страницы закрывает каталог (на компьютере; на телефоне каталог внутри меню и крутится сам)
+    let megaY = 0;
+    cat.addEventListener("click", () => { megaY = window.scrollY; });
+    window.addEventListener("scroll", () => {
+      if (!mega.hidden && getComputedStyle(mega).position === "absolute" && Math.abs(window.scrollY - megaY) > 24) setMega(false);
+    }, { passive: true });
   }
 
   // ---- «Техподдержка»: номер под кнопкой ----
