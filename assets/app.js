@@ -1658,7 +1658,7 @@
         $(".sent-ok").scrollIntoView({ block: "center", behavior: "smooth" });
       }
     } catch (e) {
-      msg.innerHTML = 'Не удалось отправить. Позвоните: <a href="tel:+375293702020">+375 29 370-20-20</a> или напишите на <a href="mailto:info@allvision.by">info@allvision.by</a>.';
+      msg.innerHTML = 'Не удалось отправить. Позвоните: <a href="tel:+375293702020">+375 (29) 370-20-20</a> или напишите на <a href="mailto:info@allvision.by">info@allvision.by</a>.';
       msg.classList.add("bad");
     } finally { btn.disabled = false; }
   }));
@@ -1688,7 +1688,7 @@
     const done = j => { user = j.user; staff = !!j.staff; admin = !!j.admin; remember(user); setAcc(user); route(); };
     // возврат с нового входа Telegram без входа: tg.php → /kabinet/#tg=<причина>; метку из адреса убираем сразу
     const TG_ERR = { cancel: "Вход отменён. Нажмите «Войти через Telegram» ещё раз.", again: "Вход не завершён. Нажмите «Войти через Telegram» ещё раз.",
-      fail: "Не получилось войти. Попробуйте ещё раз или позвоните: +375 29 370-20-20.", blocked: "Доступ закрыт. Позвоните: +375 29 370-20-20." };
+      fail: "Не получилось войти. Попробуйте ещё раз или позвоните: +375 (29) 370-20-20.", blocked: "Доступ закрыт. Позвоните: +375 (29) 370-20-20." };
     const tgErr = (location.hash.match(/^#tg=(\w+)$/) || [])[1];
     if (tgErr) history.replaceState(null, "", location.pathname);
     const out = () => { const m = smGet(); smSet(null); if (m && m.edit) { save({}); docSet(""); } count(); remember(null); setAcc(null); user = null; staff = admin = false; history.replaceState(null, "", location.pathname); route(); };
@@ -1698,7 +1698,7 @@
       const msg = $("[data-kab-msg]"), slot = $("[data-tg-btn]"), alt = $("[data-kab-alt]");
       if (slot.childElementCount) return;
       const j = await kabApi("bot").catch(() => ({}));
-      if (!j.ok) { bad(msg, "Вход временно недоступен. Позвоните: +375 29 370-20-20."); return; }
+      if (!j.ok) { bad(msg, "Вход временно недоступен. Позвоните: +375 (29) 370-20-20."); return; }
       if (tgErr && TG_ERR[tgErr]) bad(msg, TG_ERR[tgErr]);
       // новый вход Telegram (tg.php, OpenID Connect): страница Telegram в этой же вкладке, без окон и рамок — включён, когда в config.php есть tg_secret
       if (j.oidc) {
@@ -1723,7 +1723,7 @@
         msg.className = "msg"; msg.textContent = "Входим…";
         const r = await kabApi("login", tg).catch(() => ({}));
         if (r.ok) { msg.textContent = ""; done(r); }
-        else bad(msg, r.error === "blocked" ? "Доступ закрыт. Позвоните: +375 29 370-20-20." : "Не получилось войти. Попробуйте ещё раз.");
+        else bad(msg, r.error === "blocked" ? "Доступ закрыт. Позвоните: +375 (29) 370-20-20." : "Не получилось войти. Попробуйте ещё раз.");
       };
       const s = document.createElement("script");
       s.async = true; s.src = "https://telegram.org/js/telegram-widget.js?22";
