@@ -1619,21 +1619,13 @@
     }
   }
 
-  // ---- телефон: в пустом поле «+375 », дальше код оператора и номер по образцу +375 29 123-45-67; стёрли «+375» — любой номер как есть ----
-  const BY = "+375 ";
+  // ---- телефон: маску +375 (__) ___-__-__, «+375 (» в пустом поле и проверку белорусского номера ведёт общий antibot.js (12.12.2026,
+  // прежняя маска «+375 29 123-45-67» убрана: две маски на одном поле спорили). Здесь осталось только курсор в конец ----
   $$('input[name="phone"]').forEach(i => {
-    // на телефоне касание ставит курсор в начало поля: переносим его в конец, а цифры, набранные перед «+375», ставим после (09.11.2026)
+    // на телефоне касание ставит курсор в начало поля: переносим его в конец (09.11.2026)
     const toEnd = () => { const n = i.value.length; try { i.setSelectionRange(n, n); } catch (_) {} };
-    i.addEventListener("focus", () => { if (!i.value) i.value = BY; toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd, 60); });
-    ["click", "pointerup"].forEach(ev => i.addEventListener(ev, () => { if (i.value.startsWith("+375") && i.selectionStart < 5 && i.selectionStart === i.selectionEnd) toEnd(); }));
-    i.addEventListener("blur", () => { if (i.value.trim() === "+375") i.value = ""; });
-    i.addEventListener("input", ev => {
-      const lead = i.value.match(/^([\d\s()\-]+)\+375\s?(.*)$/);
-      if (lead) { i.value = BY + lead[1].replace(/\D/g, "") + lead[2].replace(/\D/g, ""); }
-      if (!i.value.startsWith("+375") || (ev.inputType || "").startsWith("delete")) return;  // свой номер или стирание — не мешаем
-      const d = i.value.slice(4).replace(/\D/g, "").slice(0, 9);
-      i.value = BY + d.slice(0, 2) + (d.length > 2 ? " " + d.slice(2, 5) : "") + (d.length > 5 ? "-" + d.slice(5, 7) : "") + (d.length > 7 ? "-" + d.slice(7, 9) : "");
-    });
+    i.addEventListener("focus", () => { toEnd(); requestAnimationFrame(toEnd); setTimeout(toEnd, 60); });
+    ["click", "pointerup"].forEach(ev => i.addEventListener(ev, () => { if (i.value.startsWith("+375") && i.selectionStart < 6 && i.selectionStart === i.selectionEnd) toEnd(); }));
   });
 
   // ---- «Отправить в AllVision на расчёт» над формой сметы: опускает к форме и подсвечивает её (владелец 07.11.2026) ----
@@ -1654,10 +1646,12 @@
     const msg = $(".msg", f), btn = $("button[type=submit]", f);
     const v = n => (f.elements[n]?.value || "").trim();
     msg.className = "msg";
+    const AB = window.AVAntibot;  // общая защита от ботов (12.12.2026): ловушка, время, только белорусский номер — решает сервер
     if ((v("phone").match(/\d/g) || []).length < 7) { msg.textContent = "Укажите телефон, чтобы мы могли перезвонить."; msg.classList.add("bad"); return; }
+    if (AB && !AB.phoneBy(v("phone"))) { AB.phoneHint(f, true); return; }
     if (!f.elements.consent.checked) { msg.textContent = "Отметьте согласие на обработку данных."; msg.classList.add("bad"); return; }
-    const body = { name: v("name"), phone: v("phone"), comment: v("comment"), website: v("website"), consent: true,
-      topic: f.dataset.topic, page: location.pathname };
+    const body = Object.assign({ name: v("name"), phone: v("phone"), comment: v("comment"), consent: true,
+      topic: f.dataset.topic, page: location.pathname }, AB ? AB.fields(f) : { website: v("website") });
     if (box) {  // цены — как в смете; смета от сотрудника — с её скидкой и названием документа
       const m = smGet(), dh = docNow();
       if (ownNoName(m) >= 0) { msg.textContent = "У своей строки нет названия — впишите его или уберите строку (×)."; msg.classList.add("bad"); return; }
@@ -1671,6 +1665,7 @@
     try {
       const r = await fetch("/lead.php", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json();
+      if (j.error === "phone_by" && AB) { msg.textContent = ""; AB.phoneHint(f, true); return; }  // сервер: номер не белорусский
       if (!j.ok) throw new Error(j.error || "fail");
       msg.textContent = box ? `Заявка${j.id ? " №" + j.id : ""} отправлена в AllVision. Менеджер свяжется с вами${ME ? ", смета — во вкладке «Заявки» кабинета" : ""}.`
         : "Спасибо! Заявка принята, перезвоним в рабочее время."; msg.classList.add("ok");
@@ -1776,9 +1771,14 @@
       ev.preventDefault();
       const msg = $(".msg", form), first = user.status === "form", btn = $("button[type=submit]", form);
       const err = { name: "Укажите имя.", phone: "Укажите телефон.", consent: "Отметьте согласие на обработку данных." };
+      // регистрация (первая анкета) — с общей защитой от ботов, как заявки (12.12.2026); правку своих данных сервер не проверяет
+      const AB = window.AVAntibot;
+      if (first && AB && !AB.phoneBy(E.phone.value)) { msg.textContent = ""; AB.phoneHint(form, true); return; }
       btn.disabled = true;
-      const j = await kabApi("profile", { name: E.name.value, phone: E.phone.value, company: E.company.value, unp: E.unp.value, consent: E.consent.checked }).catch(() => ({}));
+      const j = await kabApi("profile", Object.assign({ name: E.name.value, phone: E.phone.value, company: E.company.value, unp: E.unp.value, consent: E.consent.checked },
+        AB ? AB.fields(form) : {})).catch(() => ({}));
       btn.disabled = false;
+      if (j.error === "phone_by" && AB) { msg.textContent = ""; AB.phoneHint(form, true); return; }
       if (!j.ok) { bad(msg, err[j.error] || "Не удалось сохранить. Попробуйте ещё раз."); return; }
       if (first) done(j);
       else { user = j.user; remember(user); head(); msg.className = "msg ok"; msg.textContent = "Сохранено."; }

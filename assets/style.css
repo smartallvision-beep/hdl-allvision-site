@@ -454,6 +454,9 @@ dialog.ed-ask p { margin: 0 0 14px; font-size: 16px; }
 .lead input:focus, .lead textarea:focus, .filters input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 600px) { .row2 { grid-template-columns: 1fr; } }
+/* подсказка «Укажите белорусский номер» (общий antibot.js, 12.12.2026) — под полем телефона, во второй колонке */
+.row2 > .av-phone-hint { grid-column: 2; margin-top: -4px !important; }
+@media (max-width: 600px) { .row2 > .av-phone-hint { grid-column: 1; } }
 .lead .consent { flex-direction: row; align-items: flex-start; gap: 8px; }
 .lead .consent input { margin-top: 3px; }
 .hp { position: absolute !important; left: -9999px; }

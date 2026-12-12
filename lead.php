@@ -31,16 +31,25 @@ $cfg = array_map(fn($v) => is_string($v) ? trim($v) : $v, $cfg);
 $in = json_decode((string) file_get_contents('php://input'), true);
 if (!is_array($in)) reply(400, ['ok' => false]);
 
-// скрытое поле заполняют только боты: отвечаем «принято» и ничего не делаем
-if (trim((string) ($in['website'] ?? '')) !== '') reply(200, ['ok' => true]);
-
 $clean = fn($v, int $max) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $v)), 0, $max);
 $lead = [
     'name' => $clean($in['name'] ?? '', 80), 'phone' => $clean($in['phone'] ?? '', 40),
     'topic' => $clean($in['topic'] ?? '', 120), 'page' => $clean($in['page'] ?? '', 200),
     'comment' => $clean($in['comment'] ?? '', 1000),
 ];
-if (preg_match_all('/\d/', $lead['phone']) < 7) reply(422, ['ok' => false, 'error' => 'phone']);
+
+// данные — вне папки сайта, чтобы файл заявок нельзя было скачать по ссылке
+$dir = $cfg['data_dir'] ?? dirname(__DIR__) . '/hdl-data';
+if (!is_dir($dir)) @mkdir($dir, 0750, true);
+
+// защита от ботов (общий модуль сайтов ОллВижн, задание 12.12.2026): ловушка website, время ab_ms, ссылки в имени и комментарии,
+// 3 принятых заявки в час с IP, телефон только Беларусь. Боту — «принято» без сохранения и Telegram, отсеянное — в <data_dir>/antibot.log.
+// Прежние ловушка и лимит «10 за 10 минут» убраны: их заменяет модуль
+require __DIR__ . '/antibot.php';
+$ab = av_antibot($in, 'hdl.by', $dir, $lead['phone'], [$lead['name'], $lead['comment']]);
+if ($ab['action'] === 'silent') reply(200, ['ok' => true, 's' => 1]);  // s=1: страница не засчитывает цель Метрики
+if ($ab['action'] === 'phone') reply(422, ['ok' => false, 'error' => 'phone_by']);
+$lead['phone'] = $ab['phone'];  // +375XXXXXXXXX
 if (empty($in['consent'])) reply(422, ['ok' => false, 'error' => 'consent']);
 
 // смета: не больше 100 строк; цены — как их видел посетитель (в BYN), только для справки менеджеру. Смета от сотрудника — со своей
@@ -66,17 +75,6 @@ foreach (array_slice(is_array($in['items'] ?? null) ? $in['items'] : [], 0, 100)
     $rows[] = ['a' => $clean($it['a'] ?? '', 60), 'n' => $clean($it['n'] ?? '', 160), 'q' => $q, 'b' => $b, 'rb' => $rb, 'p' => $p];
 }
 $sum = round($sum, 2);
-
-// данные — вне папки сайта, чтобы файл заявок нельзя было скачать по ссылке
-$dir = $cfg['data_dir'] ?? dirname(__DIR__) . '/hdl-data';
-if (!is_dir($dir)) @mkdir($dir, 0750, true);
-
-// не больше 10 заявок за 10 минут с одного адреса
-$rl = $dir . '/rl_' . md5($_SERVER['REMOTE_ADDR'] ?? '');
-$times = array_filter(array_map('intval', is_file($rl) ? file($rl) : []), fn($t) => $t > time() - 600);
-if (count($times) >= 10) reply(429, ['ok' => false, 'error' => 'rate']);
-$times[] = time();
-@file_put_contents($rl, implode("\n", $times));
 
 $saved = false;
 if ($fh = @fopen($dir . '/leads.csv', 'a')) {
@@ -166,4 +164,5 @@ if (!$sent && !empty($cfg['mail_to'])) {
 }
 
 // заявка не потеряна, если сохранена в файл или доставлена
+if ($saved || $sent) av_antibot_accepted($dir);  // счётчик «3 в час с IP» — только принятые
 reply($saved || $sent ? 200 : 500, ['ok' => $saved || $sent, 'id' => $leadNo]);  // номер — для «Заявка №… отправлена» на странице

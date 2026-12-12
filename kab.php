@@ -213,6 +213,18 @@ case 'profile':  // анкета при первом входе и правка 
     $phone = kab_clean($in['phone'] ?? '', 40);
     $company = kab_clean($in['company'] ?? '', 120);
     $unp = kab_clean($in['unp'] ?? '', 20);
+    // регистрация (первая анкета после входа через Telegram) — с защитой от ботов, как заявки (задание 12.12.2026); правка своих данных — без неё.
+    // Бот получает обычный ответ «готово», но анкета не сохраняется и сотрудникам ничего не уходит: строка пользователя остаётся в статусе form
+    if ($me['status'] === 'form') {
+        require __DIR__ . '/antibot.php';
+        $ab = av_antibot($in, 'hdl.by', kab_dir(), $phone, [$name, $company]);
+        if ($ab['action'] === 'silent') {
+            $fake = array_merge($me, ['name' => $name, 'phone' => $phone, 'company' => $company, 'unp' => $unp, 'status' => 'active']);
+            reply(200, ['ok' => true, 'user' => pub($fake), 'staff' => false, 'admin' => false]);
+        }
+        if ($ab['action'] === 'phone') reply(422, ['ok' => false, 'error' => 'phone_by']);
+        $phone = $ab['phone'];  // +375XXXXXXXXX
+    }
     if (mb_strlen($name) < 2) reply(422, ['ok' => false, 'error' => 'name']);
     if (preg_match_all('/\d/', $phone) < 7) reply(422, ['ok' => false, 'error' => 'phone']);
     if ($me['status'] === 'form' && empty($in['consent'])) reply(422, ['ok' => false, 'error' => 'consent']);
@@ -221,6 +233,7 @@ case 'profile':  // анкета при первом входе и правка 
     $first = $me['status'] === 'form';
     $db->prepare('UPDATE users SET name = ?, phone = ?, company = ?, unp = ?, role = ?, status = ?, consent_at = ? WHERE id = ?')
         ->execute([$name, $phone, $company, $unp, $role, 'active', $first ? kab_now() : $me['consent_at'], $me['id']]);
+    if ($first) av_antibot_accepted(kab_dir());  // счётчик «3 в час с IP» общий с заявками lead.php (та же папка данных)
     if ($first && $role !== 'staff') {  // сотрудникам — о новом человеке, чтобы отметить ему права
         kab_say(kab_cfg()['tg_chat'] ?? '', implode("\n", array_filter([
             'Новый пользователь на hdl.by: ' . $name . ($me['tg_username'] ? ' (@' . $me['tg_username'] . ')' : ''),
