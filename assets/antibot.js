@@ -7,6 +7,8 @@
    - AVAntibot.fields(form) → {website, ab_ms}: добавить к данным заявки перед отправкой;
    - AVAntibot.phoneBy(value) → '+375XXXXXXXXX' или '' (те же правила, что на сервере);
    - AVAntibot.phoneHint(form, show) показывает или прячет подсказку «Укажите белорусский номер… или напишите в Telegram / Viber».
+   - AVAntibot.done(form, {box, title, text, phone}) после приёма заявки прячет форму (или весь блок box) и на её месте крупно пишет «Заявка принята»;
+     кнопка «Отправить ещё одну заявку» возвращает форму. Вызывать только после ответа сервера ok.
    Ссылки на мессенджеры берутся из window.AV_MESSENGERS = {telegram: '…', viber: '…'} (задаёт сайт), иначе подсказка без них. */
 (function () {
   'use strict';
@@ -126,11 +128,55 @@
     if (i) i.focus();
   }
 
+  // крупное «Заявка принята» на месте формы (владелец 12.12.2026: мелкую строку внизу формы не видно)
+  function done(form, o) {
+    o = o || {};
+    var box = o.box || form;
+    var old = box.querySelector(':scope > .av-done'); if (old) old.remove();
+    var cs = getComputedStyle(box);
+    var h = box.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0);
+    // цвет заголовка формы, иначе ближайшего видимого заголовка выше по странице: у некоторых форм обычный текст серый
+    var hd = null, e = box;
+    while (e && !hd) {
+      hd = Array.prototype.filter.call(e.querySelectorAll('h1, h2, h3'), function (x) { return x.offsetParent; })[0] || null;
+      e = e.parentElement;
+    }
+    var ink = hd ? getComputedStyle(hd).color : '';
+    var kids = Array.prototype.slice.call(box.children), was = kids.map(function (k) { return k.style.display; });
+    kids.forEach(function (k) { k.style.display = 'none'; });   // не hidden: стили сайта с display его перебивают
+    var p = document.createElement('div');
+    p.className = 'av-done';
+    p.setAttribute('role', 'status');
+    p.tabIndex = -1;
+    p.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;padding:28px 8px;outline:none;' +
+      'min-height:' + Math.max(260, Math.min(h || 0, 480)) + 'px';
+    var tel = o.phone ? String(o.phone) : '';
+    p.innerHTML =
+      '<svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true" style="flex:none"><circle cx="36" cy="36" r="34" fill="#1f7a3d"/>' +
+      '<path d="M22 37l10 10 19-21" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '<p class="av-done-t" style="' + (ink ? 'color:' + ink + ';' : '') + 'margin:6px 0 0;font-size:clamp(30px,5vw,42px);line-height:1.12;font-weight:700;letter-spacing:-.01em">' + esc(o.title || 'Заявка принята') + '</p>' +
+      '<p class="av-done-x" style="' + (ink ? 'color:' + ink + ';' : '') + 'margin:0;font-size:19px;line-height:1.45;max-width:30em">' + esc(o.text || 'Спасибо! Перезвоним в рабочее время.') + '</p>' +
+      (tel ? '<p class="av-done-p" style="margin:0;font-size:16px;line-height:1.45;opacity:.75">Если срочно — позвоните: <a href="tel:+' + digits(tel) + '" style="color:inherit;white-space:nowrap">' + esc(tel) + '</a></p>' : '') +
+      '<button type="button" class="av-done-again" style="margin-top:10px;padding:10px 20px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:15px;opacity:.7;cursor:pointer">Отправить ещё одну заявку</button>';
+    box.appendChild(p);
+    p.querySelector('.av-done-again').addEventListener('click', function () {
+      p.remove();
+      kids.forEach(function (k, i) { k.style.display = was[i]; });
+      form.__abT = Date.now();
+      var f = form.querySelector('input:not([type=hidden]):not([name=website]), textarea');
+      if (f) f.focus();
+    });
+    try { p.focus({ preventScroll: true }); } catch (x) {}
+    var r = p.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight) p.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return p;
+  }
+
   function scan(root) {
     Array.prototype.forEach.call((root || document).querySelectorAll('form'), attach);
   }
 
-  window.AVAntibot = { attach: attach, fields: fields, phoneBy: phoneBy, phoneHint: phoneHint, format: format, scan: scan };
+  window.AVAntibot = { attach: attach, fields: fields, phoneBy: phoneBy, phoneHint: phoneHint, done: done, format: format, scan: scan };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { scan(); });
   else scan();
   // формы, которые сайт дорисовывает позже (окна заявки, корзина)

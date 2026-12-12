@@ -1671,6 +1671,7 @@
         : "Спасибо! Заявка принята, перезвоним в рабочее время."; msg.classList.add("ok");
       f.reset();
       prefill(f);
+      if (!box && AB && AB.done) { msg.textContent = ""; msg.className = "msg"; AB.done(f, { phone: "+375 (29) 370-20-20" }); }  // крупно «Заявка принята» на месте формы (antibot.js, 12.12.2026)
       if (box) {
         save({}); docSet(""); smSet(null); $("[data-doc-h]").textContent = DOC0; renderSmeta();
         // смета пуста — форма прячется вместе с сообщением; итог показываем над списком (07.11.2026: клиент не видел, что заявка ушла)
