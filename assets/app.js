@@ -12,15 +12,39 @@
   const SYN = {
     штор: ["штор", "карниз", "жалюзи"], жалюзи: ["жалюзи", "штор"], карниз: ["карниз", "штор"], рольставн: ["штор", "жалюзи"],
     кондиционер: ["кондицион", "hvac", "fcu", "fchc", "vrv", "mac01"], отоплен: ["отоплен", "термостат", "fcu", "fchc", "mfh"], радиатор: ["радиатор", "термостат", "fchc"],
-    движен: ["движен", "присутств", "pir"], присутств: ["присутств", "движен"], свет: ["свет", "диммер", "реле"], освещен: ["освещен", "диммер", "реле"],
+    движен: ["движен", "присутств", "pir", "микроволн", "ультразв"], присутств: ["присутств", "движен", "pir", "микроволн", "ультразв"], pir: ["pir", "движен", "присутств"],
+    датчик: ["датчик", "детектор"], сенсор: ["сенсор", "датчик", "детектор"], детектор: ["детектор", "датчик", "сенсор"],
+    уличн: ["уличн", "наружн", "улиц", "ip5", "ip6"], наружн: ["наружн", "уличн", "улиц", "ip5", "ip6"],
+    термостат: ["термостат", "терморегул"], терморегул: ["терморегул", "термостат"], выключател: ["выключател", "клав"],
+    реле: ["реле", "релейн"], релейн: ["релейн", "реле"], диммер: ["диммер", "диммир", "светорегул"], светорегул: ["светорегул", "диммер"],
+    светильник: ["светильник", "спот", "прожектор"], лампа: ["светильник", "спот", "ламп"], спот: ["спот", "светильник"], влажн: ["влажн", "гигрометр"],
+    музык: ["музык", "аудио", "audio"], аудио: ["аудио", "музык", "audio"], шлюз: ["шлюз", "gateway", "конвертер"],
+    свет: ["свет", "диммер", "реле"], освещен: ["освещен", "диммер", "реле", "люксметр"],
     кнопк: ["клав"], клавиш: ["клав"], экран: ["экран", "дисплей", "display"], дисплей: ["экран", "дисплей", "display"],
     икселент: ["xelent"], иксэлент: ["xelent"], экселент: ["xelent"], тайл: ["tile"], инкслаб: ["inkslab"], фанджи: ["fangzhi"], гранит: ["granite"], соурс: ["source"], сурс: ["source"], фанор: ["fanora"], энвиро: ["enviro"], айтач: ["itouch"],
   };
   const terms = q => low(q).replace(/тепл(ый|ые|ого) пол\S*/g, "термостат").split(/\s+/).filter(Boolean).map(w => {
     const s = stem(w);
-    return [...new Set([s, w.replace(/[^a-z0-9а-я]/g, ""), ...(SYN[s] || [])])].filter(Boolean);
+    // синонимы — по началу слова («датчик» без «сенсор»: иначе находит «сенсорные панели»): «движения» обрезается до «движени», а ключ словаря «движен» (до 12.12.2026 из-за этого синонимы молчали)
+    // берём самый длинный ключ: «светильник» — свой ключ, а не «свет» (иначе нашлись бы все диммеры)
+    const key = Object.keys(SYN).filter(k => s.startsWith(k) && (k.length >= 5 || s === k)).sort((a, b) => b.length - a.length)[0];
+    const syn = key ? SYN[key] : [];
+    return [...new Set([s, w.replace(/[^a-z0-9а-я]/g, ""), ...syn])].filter(Boolean);
   });
   const hit = (hay, ts) => ts.every(alts => alts.some(a => hay.includes(a)));
+  // сколько слов запроса нашлось; head — до «¦» (название, раздел, артикул, значения фильтров), после — слова описания
+  const head = hay => hay.split("¦")[0];
+  const hits = (hay, ts) => ts.filter(alts => alts.some(a => hay.includes(a))).length;
+  // по очереди (12.12.2026): все слова в названии и фильтрах → все слова с описанием (описание шумное: «термостат» есть у сотни модулей,
+  // поэтому только когда первое ничего не дало) → «похожие»: в названии совпало больше половины слов, сначала у кого больше
+  const rank = (list, get, ts) => {
+    const strong = list.filter(x => hit(head(get(x)), ts));
+    if (strong.length) return { items: strong, near: false };
+    const full = list.filter(x => hit(get(x), ts));
+    if (full.length || ts.length < 2) return { items: full, near: false };
+    const need = Math.ceil(ts.length / 2), sc = new Map(list.map(x => [x, hits(head(get(x)), ts)]));
+    return { items: list.filter(x => sc.get(x) >= need).sort((a, b) => sc.get(b) - sc.get(a)), near: true };
+  };
 
   // ---- кабинет: вход, роль и скидка (kab.php, владелец 03.11.2026). Скидка дилера или личная скидка клиента — процент от розничной цены.
   // Пока страница открывается, скидка берётся из памяти браузера (hdl-me), потом сверяется с сервером: изменилась — страница перезагружается.
@@ -188,11 +212,11 @@
     if (q.length < 2) { hsBox.hidden = true; return; }
     try { await hsIndex(); } catch { return; }
     const ts = terms(q), cq = low(q).replace(/[^a-z0-9]/g, "");
-    const found = (window.HDLS || []).filter(x => hit(x.q, ts));
+    const r = rank(window.HDLS || [], x => x.q, ts), found = r.items;
     const exact = x => cq.length > 2 && x.q.includes(cq) ? 0 : 1;
     found.sort((a, b) => exact(a) - exact(b));
     hsBox.innerHTML = found.length
-      ? found.slice(0, 7).map(x => `<a href="${esc(x.u)}">${x.t ? `<img src="${esc(x.t)}" alt="" width="44" height="44">` : "<i></i>"}<span>${esc(x.n)}<br><small>${esc(x.a)}</small></span><b>${x.b != null ? (x.m ? "от " : "") + fmt(x.b) + " BYN" : "по запросу"}</b></a>`).join("")
+      ? (r.near ? `<p class="hs-near">Точно не нашлось, похожие:</p>` : "") + found.slice(0, 7).map(x => `<a href="${esc(x.u)}">${x.t ? `<img src="${esc(x.t)}" alt="" width="44" height="44">` : "<i></i>"}<span>${esc(x.n)}<br><small>${esc(x.a)}</small></span><b>${x.b != null ? (x.m ? "от " : "") + fmt(x.b) + " BYN" : "по запросу"}</b></a>`).join("")
         + `<a class="hs-all" href="/katalog/?q=${encodeURIComponent(q)}">Все результаты: ${found.length} →</a>`
       : `<p>Ничего не нашлось. <a href="/kontakty/">Спросите нас</a>: подскажем, чем решить задачу.</p>`;
     hsBox.hidden = false;
@@ -619,9 +643,11 @@
       showBars();
       const sel = Object.fromEntries(NAMES.map(n => [n, checked(n)]));
       const q = terms(search.value);
+      // какие карточки подходят под запрос: все слова — или «похожие», если точных нет (12.12.2026)
+      const rq = q.length ? rank(cards, c => c.dataset.q, q) : null, okQ = rq && new Set(rq.items);
       // в карточке с двумя материалами пара «материал + цвет» должна существовать
       const combo = (c, mats = [], cols = []) => !c.dataset.cm || !mats.length || !cols.length || mats.some(m => cols.some(k => c.dataset.cm.split("|").includes(m + ":" + k)));
-      const pass = (c, skip) => hit(c.dataset.q, q) &&
+      const pass = (c, skip) => (!okQ || okQ.has(c)) &&
         (skip === "col" || skip === "mat" || combo(c, sel.mat, sel.col)) &&
         NAMES.every(n => n === skip || (skip === "g" && BAR_NAMES.includes(n)) || !sel[n].length || vals(c, n).some(v => sel[n].includes(v)));
       let n = 0;
@@ -665,7 +691,7 @@
       title.textContent = cl.length === 1 && !boxes("g").length ? title0 + " · " + cl[0]
         : cl.length === 1 ? "Коллекция " + cl[0] + (gl.length === 1 ? ": " + gl[0].toLowerCase() : "")
         : gl.length === 1 ? gl[0] + (pl.length === 1 ? " " + pl[0] : "") : pl.length === 1 && !gl.length ? pl[0] : title0;
-      found.textContent = n === cards.length ? intro : "Найдено: " + plural(n, "позиция", "позиции", "позиций");
+      found.textContent = n === cards.length ? intro : (rq && rq.near && n ? "Точно не нашлось, похожие: " : "Найдено: ") + plural(n, "позиция", "позиции", "позиций");
       // выбрана одна коллекция — её снимки в интерьере над карточками; блок «функции на клавише» — только когда среди найденного есть панели
       const panelsShown = cards.some(c => !c.hidden && c.dataset.g === "paneli");
       $$("[data-int]").forEach(x => { x.hidden = !(sel.coll && sel.coll.length === 1 && sel.coll[0] === x.dataset.int) || (x.classList.contains("keyx") && !panelsShown); });

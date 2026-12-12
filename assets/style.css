@@ -565,6 +565,7 @@ body[data-page=catalog] .hsearch { display: none; }
 .nav .hs-res a, .hs-res a { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: var(--ink); text-decoration: none; font-size: 14px; line-height: 1.25; }
 .hs-res a:hover { background: var(--bg2); }
 .hs-res img, .hs-res i { flex: none; width: 44px; height: 44px; object-fit: contain; }
+.hs-res .hs-near { margin: 4px 8px 6px; font-size: 13px; color: var(--muted, #6b5a66); }  /* «Точно не нашлось, похожие» (12.12.2026) */
 .hs-res span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .hs-res small { color: var(--muted); }
 .hs-res b { flex: none; font-size: 14px; white-space: nowrap; }
 .hs-res .hs-all { justify-content: center; color: var(--brand); font-weight: 600; }
