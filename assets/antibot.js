@@ -132,6 +132,8 @@
   function done(form, o) {
     o = o || {};
     var box = o.box || form;
+    // номер телефона в тексте не рвётся на строки: целиком в nowrap
+    function nobr(h) { return h.replace(/\+?\d[\d ()\-]{6,}\d/g, function (m) { return '<span style="white-space:nowrap">' + m + '</span>'; }); }
     var old = box.querySelector(':scope > .av-done'); if (old) old.remove();
     var cs = getComputedStyle(box);
     var h = box.clientHeight - parseFloat(cs.paddingTop || 0) - parseFloat(cs.paddingBottom || 0);
@@ -155,7 +157,7 @@
       '<svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true" style="flex:none"><circle cx="36" cy="36" r="34" fill="#1f7a3d"/>' +
       '<path d="M22 37l10 10 19-21" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       '<p class="av-done-t" style="' + (ink ? 'color:' + ink + ';' : '') + 'margin:6px 0 0;font-size:clamp(30px,5vw,42px);line-height:1.12;font-weight:700;letter-spacing:-.01em">' + esc(o.title || 'Заявка принята') + '</p>' +
-      '<p class="av-done-x" style="' + (ink ? 'color:' + ink + ';' : '') + 'margin:0;font-size:19px;line-height:1.45;max-width:30em">' + esc(o.text || 'Спасибо! Перезвоним в рабочее время.') + '</p>' +
+      '<p class="av-done-x" style="' + (ink ? 'color:' + ink + ';' : '') + 'margin:0;font-size:19px;line-height:1.45;max-width:30em">' + nobr(esc(o.text || 'Спасибо! Перезвоним в рабочее время.')) + '</p>' +
       (tel ? '<p class="av-done-p" style="margin:0;font-size:16px;line-height:1.45;opacity:.75">Если срочно — позвоните: <a href="tel:+' + digits(tel) + '" style="color:inherit;white-space:nowrap">' + esc(tel) + '</a></p>' : '') +
       '<button type="button" class="av-done-again" style="margin-top:10px;padding:10px 20px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:15px;opacity:.7;cursor:pointer">Отправить ещё одну заявку</button>';
     box.appendChild(p);
