@@ -6,9 +6,15 @@
   const fmt = n => n.toLocaleString("ru-RU").replace(/\s/g, " ");
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-  // ---- поиск: запрос → варианты написания. Одно правило для шапки и каталога ----
-  const low = s => String(s ?? "").toLowerCase().replace(/ё/g, "е");
+  // ---- поиск (17.12.2026). Одно правило для шапки и каталога: find(список, строка поиска карточки, запрос) ----
+  // Понимает ватты, вольты, амперы, каналы, кельвины, клавиши и посты слитно и раздельно («40вт», «3000 K», «12ch», «рамка двойная»),
+  // систему (Buspro, KNX, Wireless), русские буквы в артикулах. Порядок: артикул → точные числа и слова → ближайшие по числу → похожие.
+  // Строка карточки (build.py, search_text): «название¶тип¶раздел, цвета, артикулы¦слова описания§числа и система§артикулы без знаков»
+  const low = s => String(s ?? "").toLowerCase().replace(/ё/g, "е").replace(/[\u00a0\u202f]/g, " ").replace(/[–—‐‑−]/g, "-").replace(/(\d),(?=\d)/g, "$1.");
   const stem = w => /[а-я]/.test(w) && w.length > 4 ? w.replace(/(ами|ями|ого|его|ому|ему|ыми|ими|ах|ях|ов|ев|ей|ой|ый|ий|ая|яя|ое|ее|ые|ие|ом|ем|ам|ям|а|я|ы|и|у|ю|е|о|ь|й)$/, "") : w;
+  // русские буквы, похожие на латинские, в артикулах: «М/R12.16.1», «еahi»
+  const TWIN = { а: "a", в: "b", с: "c", е: "e", н: "h", к: "k", м: "m", о: "o", р: "p", т: "t", х: "x", у: "y" };
+  const code = s => low(s).replace(/[а-я]/g, c => TWIN[c] || c).replace(/[^a-z0-9а-я]/g, "");
   const SYN = {
     штор: ["штор", "карниз", "жалюзи"], жалюзи: ["жалюзи", "штор"], карниз: ["карниз", "штор"], рольставн: ["штор", "жалюзи"],
     кондиционер: ["кондицион", "hvac", "fcu", "fchc", "vrv", "mac01"], отоплен: ["отоплен", "термостат", "fcu", "fchc", "mfh"], радиатор: ["радиатор", "термостат", "fchc"],
@@ -20,30 +26,137 @@
     светильник: ["светильник", "спот", "прожектор"], лампа: ["светильник", "спот", "ламп"], спот: ["спот", "светильник"], влажн: ["влажн", "гигрометр"],
     музык: ["музык", "аудио", "audio"], аудио: ["аудио", "музык", "audio"], шлюз: ["шлюз", "gateway", "конвертер"],
     свет: ["свет", "диммер", "реле"], освещен: ["освещен", "диммер", "реле", "люксметр"],
-    кнопк: ["клав"], клавиш: ["клав"], экран: ["экран", "дисплей", "display"], дисплей: ["экран", "дисплей", "display"],
+    кнопк: ["клав", "кнопк"], клавиш: ["клав"], экран: ["экран", "дисплей", "display"], дисплей: ["экран", "дисплей", "display"],
     икселент: ["xelent"], иксэлент: ["xelent"], экселент: ["xelent"], тайл: ["tile"], инкслаб: ["inkslab"], фанджи: ["fangzhi"], гранит: ["granite"], соурс: ["source"], сурс: ["source"], фанор: ["fanora"], энвиро: ["enviro"], айтач: ["itouch"],
+    дали: ["dali"], триак: ["triac"], симистор: ["triac", "симистор"], мосфет: ["mosfet"], зигби: ["zigbee"], трансформатор: ["драйвер", "блок питания"], колонк: ["колонк"], динамик: ["колонк"],
+    беспровод: ["беспровод", "wireless", "zigbee"], розетк: ["розетк"], термоголов: ["термоголов"], двухполюсн: ["двухполюсн"],
   };
-  const terms = q => low(q).replace(/тепл(ый|ые|ого) пол\S*/g, "термостат").split(/\s+/).filter(Boolean).map(w => {
-    const s = stem(w);
-    // синонимы — по началу слова («датчик» без «сенсор»: иначе находит «сенсорные панели»): «движения» обрезается до «движени», а ключ словаря «движен» (до 12.12.2026 из-за этого синонимы молчали)
-    // берём самый длинный ключ: «светильник» — свой ключ, а не «свет» (иначе нашлись бы все диммеры)
-    const key = Object.keys(SYN).filter(k => s.startsWith(k) && (k.length >= 5 || s === k)).sort((a, b) => b.length - a.length)[0];
-    const syn = key ? SYN[key] : [];
-    return [...new Set([s, w.replace(/[^a-z0-9а-я]/g, ""), ...syn])].filter(Boolean);
-  });
-  const hit = (hay, ts) => ts.every(alts => alts.some(a => hay.includes(a)));
-  // сколько слов запроса нашлось; head — до «¦» (название, раздел, артикул, значения фильтров), после — слова описания
-  const head = hay => hay.split("¦")[0];
-  const hits = (hay, ts) => ts.filter(alts => alts.some(a => hay.includes(a))).length;
-  // по очереди (12.12.2026): все слова в названии и фильтрах → все слова с описанием (описание шумное: «термостат» есть у сотни модулей,
-  // поэтому только когда первое ничего не дало) → «похожие»: в названии совпало больше половины слов, сначала у кого больше
-  const rank = (list, get, ts) => {
-    const strong = list.filter(x => hit(head(get(x)), ts));
-    if (strong.length) return { items: strong, near: false };
-    const full = list.filter(x => hit(get(x), ts));
-    if (full.length || ts.length < 2) return { items: full, near: false };
-    const need = Math.ceil(ts.length / 2), sc = new Map(list.map(x => [x, hits(head(get(x)), ts)]));
-    return { items: list.filter(x => sc.get(x) >= need).sort((a, b) => sc.get(b) - sc.get(a)), near: true };
+  // слова, которых нет в карточках, но решение есть: работают, только когда прямых совпадений нет, и показываются как «похожие»
+  const SOFT = { modbus: ["rs485"], модбас: ["rs485"], протечк: ["сухие контакт", "сухими контакт", "модуль входов"], геркон: ["сухие контакт", "модуль входов"] };
+  const SYS = [["buspro", /^(buspro|баспро|бас-про|буспро)$/], ["knx", /^(knx|кнх|eib)$/], ["wireless", /^(wireless|вайрлес)$/]];
+  const SYS_NAME = { buspro: "Buspro", knx: "KNX", wireless: "Wireless" };
+  const STOP = new Set("на для с со и в во от до по из под к или hdl купить цена цены стоимость минск беларусь шт штук мощность мощностью напряжение напряжением".split(" "));
+  const COUNT_W = { одно: 1, двух: 2, дву: 2, трех: 3, четырех: 4, пяти: 5, шести: 6, восьми: 8, двенадцати: 12, шестнадцати: 16 };
+  const POST_W = [[/^(одинарн|одноместн|однопостов)/, 1], [/^(двойн|сдвоенн|двухместн|двухпостов)/, 2], [/^(тройн|трехместн|трехпостов)/, 3], [/^(четверн|четырехместн|четырехпостов)/, 4]];
+  // запрос → числа с единицами (p), система (sys), слова (ts)
+  const parse = q => {
+    let s = " " + low(q).replace(/тепл(?:ый|ые|ого|ым|ому) пол\S*/g, " теплыйпол ").replace(/0\s*-\s*10\s*(?:вольт|в|v)?(?![a-zа-я0-9])/g, " 0-10 ") + " ";
+    const p = [];
+    s = s.replace(/(одно|двух|дву|трех|четырех|пяти|шести|восьми|двенадцати|шестнадцати)(канальн|клавишн|постов|кнопочн)[а-я]*/g, (m, a, b) => ` ${COUNT_W[a]} ${{ канальн: "каналов", клавишн: "клавиш", кнопочн: "клавиш", постов: "поста" }[b]} `)
+      .replace(/(\d)-?(?:х|x|ти|ми)[\s-]*(?=кан|клав|кноп|пост|мест)/g, "$1 ");
+    const take = (k, re, f = x => x) => { s = s.replace(new RegExp("(^|[^a-zа-я0-9./-])(\\d+(?:\\.\\d+)?)\\s*-?\\s*" + re + "(?![a-zа-я0-9])", "g"), (m, pre, n, u) => { p.push({ k, x: f(+n, u || "") }); return pre + " "; }); };
+    take("w", "(квт|kw|киловатт[а-я]*|вт|ватт[а-я]*|w)(?:/м|/m)?", (n, u) => /^(кв|kw|кил)/.test(u) ? n * 1000 : n);
+    take("c", "(?:кан(?:ал[а-я]*)?\\.?|канальн[а-я]*|ch|channel[s]?|вход[а-я]*|зон[а-я]*|конт\\.?)");
+    take("n", "(?:клав[а-я]*\\.?|кноп[а-я]*)");
+    take("p", "(?:пост[а-я]*|модул[а-я]*|мест[а-я]*)");
+    s = s.replace(/(^|[^a-zа-я0-9./-])(\d{4})\s*(?:k|к|кельвин[а-я]*)(?![a-zа-я0-9])/g, (m, pre, n) => { p.push({ k: "k", x: +n }); return pre + " "; });
+    take("a", "(ма|ma|а|a|ампер[а-я]*|amp)", (n, u) => /^(ма|ma)$/.test(u) ? n / 1000 : n);
+    take("v", "(?:вольт[а-я]*|vdc|vac|v|в(?!\\s+(?:одном|одной|комплекте|щит|короб|стен|потол|минск)))");
+    s = s.replace(/(\d)\s*мм(?![а-я])/g, "$1 ");
+    let sys = "", ws = s.split(/[\s,;()«»"]+/).filter(w => /[a-zа-я0-9]/.test(w));
+    const bare = ws.filter(w => !STOP.has(w));
+    if (bare.length || p.length) ws = bare;
+    ws = ws.filter(w => {
+      const y = SYS.find(x => x[1].test(w)); if (y && !sys) { sys = y[0]; return false; }
+      const d = POST_W.find(x => x[0].test(w)); if (d) { p.push({ k: "p", x: d[1] }); return false; }
+      return true;
+    });
+    // слово → варианты: основа, артикул латиницей, синонимы. Число без единицы подходит к любому числу карточки
+    const ts = ws.map(w => {
+      if (/^\d+(\.\d+)?$/.test(w)) return { num: +w, alts: [w] };
+      if (w === "теплыйпол") return { alts: ["теплым пол", "теплый пол", "теплого пол", "термостат", "отоплен"] };
+      const st = stem(w), key = Object.keys(SYN).filter(k => st.startsWith(k) && (k.length >= 5 || st === k)).sort((a, b) => b.length - a.length)[0];
+      const cd = /\d/.test(w) && !/^\d+$/.test(w) ? code(w) : "";
+      const soft = Object.keys(SOFT).find(k => st.startsWith(k));
+      return { alts: [...new Set([st, w.replace(/[^a-z0-9а-я]/g, ""), ...(key ? SYN[key] : [])])].filter(Boolean), code: cd, soft: soft ? SOFT[soft] : null };
+    });
+    return { p, sys, ts, q: code(q) };
+  };
+  // строка карточки → части; разбирается один раз
+  const HAYS = new Map();
+  const docOf = hay => {
+    let d = HAYS.get(hay); if (d) return d;
+    const [main = "", nums = "", codes = ""] = hay.split("§"), [head, descr = ""] = main.split("¦"), [name, kind = ""] = head.split("¶");
+    d = { name, kind: kind ? kind.split("|") : [], head, full: head + " " + descr, codes: codes.split(" ").filter(Boolean), words: name.split(/[^a-z0-9а-я]+/).map(stem), v: {}, sys: "" };
+    nums.split(" ").filter(Boolean).forEach(t => { if (t[0] === "s") d.sys = t.slice(1); else (d.v[t[0]] = d.v[t[0]] || []).push(t.slice(1).split("-").map(Number)); });
+    HAYS.set(hay, d); return d;
+  };
+  // насколько число карточки далеко от запроса: 0 — то же (20 Вт и 20,4 Вт, 220 и 230 В), дальше — отношением; нет числа — null
+  const far = (d, k, x) => {
+    const vs = d.v[k]; if (!vs) return null;
+    return Math.min(...vs.map(r => r.length > 1 && x >= r[0] && x <= r[1] ? .001 : Math.min(...r.map(y => Math.abs(Math.log(y / x))))));
+  };
+  const same = (k, r, x = 0) => r !== null && r <= (k === "w" ? .031 : k === "v" && x > 200 ? .05 : k === "a" ? .02 : .002);
+  const whole = (hay, w) => { for (let i = hay.indexOf(w); i >= 0; i = hay.indexOf(w, i + 1)) if (!/[\d.]/.test(hay[i - 1] || "") && !/\d/.test(hay[i + w.length] || "")) return true; return false; };
+  const wordIn = (d, hay, t) => t.num !== undefined ? whole(d.name, t.alts[0]) || ["w", "v", "c", "a", "k", "n", "p"].some(k => same(k, far(d, k, t.num), t.num)) || (t.alts[0].length > 3 && d.codes.some(c => c.includes(t.alts[0])))
+    : t.alts.some(a => hay.includes(a)) || (t.code && t.code.length > 2 && d.codes.some(c => c.includes(t.code)));
+  // место совпадения: тип товара, своё слово в названии, синоним в названии, остальное
+  const weight = (d, t) => {
+    if (t.num !== undefined) return whole(d.name, t.alts[0]) ? 3 : 2;
+    const own = t.alts[0];
+    return d.kind.some(k => k.startsWith(own)) ? 5 : d.words.includes(own) ? 4.5 : d.name.includes(own) ? 4 : d.kind.some(k => t.alts.some(a => k.startsWith(a))) ? 3 : t.alts.some(a => d.name.includes(a)) ? 2.5 : 1;
+  };
+  const UNIT = { w: x => x + " Вт", v: x => x + " В", a: x => x < 1 ? Math.round(x * 1000) + " мА" : x + " А", k: x => x + " K", c: x => x + "-кан.", n: x => x + "-клав.", p: x => "на " + x };
+  const unit = e => UNIT[e.k](e.x).replace(".", ",");
+  const find = (list, get, q) => {
+    const Q = parse(q), all = list.map(x => [x, docOf(get(x))]);
+    const out = (rows, note = "", near = false) => ({ items: rows.map(r => r[0]), note, near });
+    if (!Q.ts.length && !Q.p.length && !Q.sys) return out([]);
+    // артикул целиком или его часть
+    if (/\d/.test(Q.q) && /^[a-z0-9]{3,}$/.test(Q.q) && (/[a-z]/.test(Q.q) || Q.q.length > 4)) {
+      const c = all.map(([x, d]) => [x, Math.min(...d.codes.map(c => c === Q.q || c === "hdl" + Q.q ? 0 : c.startsWith(Q.q) || c.startsWith("hdl" + Q.q) ? 1 : c.includes(Q.q) ? 2 : 9), 9)])
+        .filter(r => r[1] < (Q.p.length || Q.sys ? 2 : 9)).sort((a, b) => a[1] - b[1]);
+      // «rs485», «ip44» — и артикул, и слово: к совпавшим артикулам добавляем найденное по словам
+      const seen = new Set(c.map(r => r[0])), more = c.length && c[0][1] && Q.ts.length ? all.filter(r => !seen.has(r[0]) && (!Q.sys || r[1].sys === Q.sys) && Q.ts.every(t => wordIn(r[1], r[1].head, t))) : [];
+      if (c.length) return out([...c, ...more]);
+    }
+    const bySys = d => !Q.sys || d.sys === Q.sys;
+    const words = (rows, full) => rows.filter(r => Q.ts.every(t => wordIn(r[1], full ? r[1].full : r[1].head, t)));
+    const nums = rows => rows.filter(r => Q.p.every(e => same(e.k, far(r[1], e.k, e.x), e.x)));
+    const sort = rows => rows.map((r, i) => [r, Q.ts.reduce((s, t) => s + weight(r[1], t), 0) - Q.p.reduce((s, e) => s + Math.min(far(r[1], e.k, e.x) ?? 0, 1), 0) * 5, i])
+      .sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+    const inSys = all.filter(r => bySys(r[1]));
+    let base = words(inSys, false); if (!base.length) base = words(inSys, true);
+    const hitNow = nums(base); if (hitNow.length) return out(sort(hitNow));
+    // число без единицы («драйвер 50»), которое ни к чему не подошло, считаем ваттами, если у товаров они есть
+    let ps = Q.p;
+    if (!base.length && Q.ts.some(t => t.num !== undefined)) {
+      const rest = Q.ts.filter(t => t.num === undefined), keep = Q.ts; Q.ts = rest;
+      const b = rest.length ? words(inSys, false) : [];
+      if (b.some(r => r[1].v.w)) { base = b; ps = [...Q.p, ...keep.filter(t => t.num !== undefined).map(t => ({ k: "w", x: t.num }))]; } else Q.ts = keep;
+    }
+    if (base.length && ps.length) {
+      const use = ps.filter(e => base.some(r => r[1].v[e.k]));
+      if (!use.length && ps.every(e => e.k === "v" && e.x > 200)) return out(sort(base));  // «реле 220в»: питание от сети — не признак отбора
+      if (!use.length) return out(sort(base), "В описаниях этих товаров «" + ps.map(unit).join(", ") + "» не указано, показываем по остальным словам:", true);
+      const exact = base.filter(r => use.every(e => same(e.k, far(r[1], e.k, e.x), e.x)));
+      if (exact.length) { Q.p = use; return out(sort(exact)); }
+      const d = base.map(r => [r, use.reduce((s, e) => s + (far(r[1], e.k, e.x) ?? 2), 0)]).filter(x => use.some(e => x[0][1].v[e.k])).sort((a, b) => a[1] - b[1]);
+      const lim = Math.max(.5, d[0][1] * 1.2);
+      return out(d.filter(x => x[1] <= lim).map(x => x[0]), "Точно «" + use.map(unit).join(", ") + "» нет, ближайшие:", true);
+    }
+    if (Q.sys) {  // в этой системе нет — показываем в других
+      for (const full of [false, true]) { const r = nums(words(all, full)); if (r.length) return out(sort(r), `В системе ${SYS_NAME[Q.sys]} такого нет, есть в других:`, true); }
+    }
+    if (Q.ts.some(t => t.soft)) {
+      Q.ts = Q.ts.map(t => t.soft ? { alts: t.soft } : t).filter((t, i, a) => t.alts !== undefined);
+      const soft = Q.ts.filter(t => Object.values(SOFT).includes(t.alts)), keep = Q.ts;
+      for (const ts of [keep, soft]) { Q.ts = ts; const r = words(inSys, false); if (r.length) return out(sort(r), "Отдельного товара в каталоге нет, посмотрите:", true); }
+      Q.ts = keep;
+    }
+    if (Q.ts.length + Q.p.length < 2) return out([]);
+    // «похожие»: совпала хотя бы половина условий, сначала у кого больше
+    const n = Q.ts.length + Q.p.length, sc = inSys.map(r => [r, Q.ts.filter(t => wordIn(r[1], r[1].head, t)).length + Q.p.filter(e => same(e.k, far(r[1], e.k, e.x), e.x)).length]);
+    const nearRows = sc.filter(x => x[1] >= Math.ceil(n / 2)).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    return out(nearRows, nearRows.length ? "Точно не нашлось, похожие:" : "", true);
+  };
+  // разделы и коллекции, подходящие к словам запроса (числа и система не мешают)
+  const groupsFor = (groups, q) => {
+    const Q = parse(q), ts = Q.ts.filter(t => t.num === undefined && !t.code);
+    if (!ts.length || ts.length < Q.ts.filter(t => t.num === undefined).length) return [];
+    return (groups || []).filter(g => (!Q.sys || g.s[Q.sys]) && ts.every(t => g.k.split(/[^a-z0-9а-я.]+/).some(w => w.startsWith(t.alts[0]) || (t.alts[1] || "").length > 3 && w.startsWith(t.alts[1]) || t.alts.slice(2).some(a => a.length > 3 && /[a-z]/.test(a) && w.startsWith(a)))))
+      .map(g => ({ ...g, c: Q.sys ? g.s[Q.sys] : g.c, u: g.u + (Q.sys ? "&p=" + Q.sys : "") }))
+      .sort((a, b) => low(b.n).startsWith(ts[0].alts[0]) - low(a.n).startsWith(ts[0].alts[0]) || a.n.length - b.n.length).slice(0, 2);
   };
 
   // ---- кабинет: вход, роль и скидка (kab.php, владелец 03.11.2026). Скидка дилера или личная скидка клиента — процент от розничной цены.
@@ -211,13 +324,12 @@
     const q = hs.value.trim();
     if (q.length < 2) { hsBox.hidden = true; return; }
     try { await hsIndex(); } catch { return; }
-    const ts = terms(q), cq = low(q).replace(/[^a-z0-9]/g, "");
-    const r = rank(window.HDLS || [], x => x.q, ts), found = r.items;
-    const exact = x => cq.length > 2 && x.q.includes(cq) ? 0 : 1;
-    found.sort((a, b) => exact(a) - exact(b));
-    hsBox.innerHTML = found.length
-      ? (r.near ? `<p class="hs-near">Точно не нашлось, похожие:</p>` : "") + found.slice(0, 7).map(x => `<a href="${esc(x.u)}">${x.t ? `<img src="${esc(x.t)}" alt="" width="44" height="44">` : "<i></i>"}<span>${esc(x.n)}<br><small>${esc(x.a)}</small></span><b>${x.b != null ? (x.m ? "от " : "") + fmt(x.b) + " BYN" : "по запросу"}</b></a>`).join("")
-        + `<a class="hs-all" href="/katalog/?q=${encodeURIComponent(q)}">Все результаты: ${found.length} →</a>`
+    if (q !== hs.value.trim()) return;  // пока грузился индекс, запрос дописали
+    const r = find(window.HDLS || [], x => x.q, q), found = r.items;
+    const secs = groupsFor(window.HDLG, q).map(g => `<a class="hs-g" href="${esc(g.u)}"><span>${g.coll ? "" : "Раздел: "}<em>${esc(g.n)}</em></span><b>${g.c} поз. →</b></a>`).join("");
+    hsBox.innerHTML = found.length || secs
+      ? secs + (r.note && found.length ? `<p class="hs-near">${esc(r.note)}</p>` : "") + found.slice(0, 7).map(x => `<a href="${esc(x.u)}">${x.t ? `<img src="${esc(x.t)}" alt="" width="44" height="44">` : "<i></i>"}<span>${esc(x.n)}<br><small>${esc(x.a)} · ${esc(x.g)}</small>${SYS_NAME[x.s] ? ` <em class="hs-sys ${esc(x.s)}">${SYS_NAME[x.s]}</em>` : ""}</span><b>${x.b != null ? (x.m ? "от " : "") + fmt(x.b) + " BYN" : "по запросу"}</b></a>`).join("")
+        + (found.length ? `<a class="hs-all" href="/katalog/?q=${encodeURIComponent(q)}">Все результаты: ${found.length} →</a>` : "")
       : `<p>Ничего не нашлось. <a href="/kontakty/">Спросите нас</a>: подскажем, чем решить задачу.</p>`;
     hsBox.hidden = false;
   };
@@ -227,7 +339,7 @@
     document.addEventListener("click", ev => { if (!ev.target.closest(".hsearch") && !ev.target.closest("[data-search-toggle]")) hsBox.hidden = true; });
     document.addEventListener("keydown", ev => { if (ev.key === "Escape") hsBox.hidden = true; });
     // подсказка в поле без обрезки (владелец 06.11.2026): самая длинная из тех, что влезают в ширину поля
-    const HS_PH = ["Поиск: артикул или название", "Артикул или название", "Поиск по каталогу", "Поиск"];
+    const HS_PH = ["Поиск: «реле 4 канала», «драйвер 20 Вт»", "Поиск: артикул или название", "Артикул или название", "Поиск по каталогу", "Поиск"];
     const hsCtx = document.createElement("canvas").getContext("2d");
     const hsFit = () => {
       if (!hs.clientWidth) return;
@@ -590,6 +702,26 @@
 
   syncBuy();
 
+  // ---- телефон: цена и «В смету» внизу экрана, пока блок с ценой не виден (17.12.2026). Кнопка нажимает ту же «В смету», что и в карточке ----
+  const buyBox = $(".product .buy");
+  if (add && buyBox && "IntersectionObserver" in window) {
+    const bar = document.createElement("div");
+    bar.className = "buy-bar no-print"; bar.hidden = true;
+    bar.innerHTML = '<div class="bb-p"><b></b><span></span></div><button class="btn" type="button"></button>';
+    document.body.append(bar);
+    const bb = $("b", bar), bs = $("span", bar), bt = $("button", bar), priceEl = $(".pr b", buyBox);
+    const barSync = () => {
+      bb.textContent = priceEl.textContent.trim(); bt.textContent = add.textContent.trim();
+      const go = buyGo && !buyGo.hidden, html = go ? `<a href="/smeta/">${esc(buyGo.textContent)}</a>` : esc($(".pr span", buyBox)?.textContent || "");
+      if (bs.innerHTML !== html) bs.innerHTML = html;
+      const back = $("[data-cat-back]");  // во время правки заявки внизу уже стоит полоса «Вернуться» — встаём над ней
+      bar.style.bottom = back && !back.hidden && getComputedStyle(back).position === "fixed" ? back.offsetHeight + "px" : "";
+    };
+    bt.addEventListener("click", () => add.click());
+    new MutationObserver(barSync).observe(buyBox, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+    new IntersectionObserver(([x]) => { barSync(); bar.hidden = x.isIntersecting; document.body.classList.toggle("has-buy-bar", !bar.hidden); }, { rootMargin: "-56px 0px 0px 0px", threshold: .6 }).observe(buyBox);
+  }
+
   // ---- «В смету» прямо с карточки в сетке ----
   document.addEventListener("click", ev => {
     const b = ev.target.closest("[data-add-card]"); if (!b) return;
@@ -639,12 +771,50 @@
     // фильтры строки над списком (управление, мощность…) группы в левом меню не прячут: иначе кажется, что других товаров нет;
     // выбрали другую группу — эти фильтры сбрасываются (владелец 12.11.2026)
     const BAR_NAMES = [...new Set($$("[data-bar] input").map(x => x.name))];
+    const fo = $("[data-f-open]"), side = $("#cat-side"), secsBox = $("[data-secs]"), moreBtn = $("[data-more]"), sortSel = $("[data-sort]");
+    // товары порциями (17.12.2026): 597 карточек подряд никто не долистает. Без скрипта видны все; сколько раскрыто — помним по адресу, чтобы «назад» вернул на то же место
+    const PART = 48, limitKey = () => "hdl-more:" + location.pathname + location.search;
+    let limit = PART, order = cards.slice(), ordKey = "i|";
+    const keepLimit = () => { try { if (limit > PART) sessionStorage.setItem(limitKey(), limit); else sessionStorage.removeItem(limitKey()); } catch {} };
+    const portion = () => {
+      let k = 0;
+      order.forEach(c => c.classList.toggle("later", !c.hidden && ++k > limit));
+      moreBtn.parentElement.hidden = k <= limit;
+      moreBtn.textContent = `Показать ещё ${Math.min(PART, k - limit)}`;
+      moreBtn.nextElementSibling.textContent = `Показано ${Math.min(limit, k)} из ${k}`;
+    };
+    moreBtn.addEventListener("click", () => {
+      const first = order.find(c => c.classList.contains("later"));
+      limit += PART; keepLimit(); portion();
+      $(".card-link", first)?.focus({ preventScroll: true });  // с клавиатуры — сразу к первой новой карточке
+    });
+    // число для сортировки; нет данных или цена по запросу — null: такие карточки всегда в конце, и при «сначала дороже» тоже (17.12.2026)
+    const numOf = (c, k) => { const x = k === "p" ? c.dataset.price : c.dataset[k]; return x === undefined || x === "" || +x >= 1e9 ? null : +x; };
+    // «по мощности», «по каналам», «по току» — только где эти числа есть хотя бы у половины показанных карточек
+    const SORTS = [["sw", "по мощности"], ["sc", "по числу каналов"], ["sa", "по току"]];
+    const sortMenu = n => SORTS.forEach(([k, name]) => {
+      const xs = cards.filter(c => !c.hidden).map(c => numOf(c, k)).filter(x => x !== null);
+      const ok = xs.length * 2 >= n && new Set(xs).size > 1, o = $(`option[value=${k}]`, sortSel);
+      if (ok && !o) sortSel.add(new Option(name, k));
+      if (!ok && o) { if (o.selected) sortSel.value = "i"; o.remove(); }
+    });
+    // порядок карточек: при поиске и сортировке «по умолчанию» — сначала самое подходящее
+    const arrange = rq => {
+      const v = sortSel.value, k = v.replace("-", ""), dir = v.startsWith("-") ? -1 : 1, key = v + "|" + (k === "i" && rq ? low(search.value).trim() : "");
+      if (key === ordKey) return;
+      ordKey = key;
+      if (k === "i" && rq) { const s = new Set(rq.items); order = [...rq.items, ...cards.filter(c => !s.has(c))]; }
+      else {
+        const text = k === "n" || k === "c", val = c => k === "n" ? c.dataset.n : k === "c" ? (c.dataset.coll || "яяя") + " " + c.dataset.n : numOf(c, k);
+        order = cards.map(c => [c, val(c)]).sort(([x, a], [y, b]) => (!text && (a === null || b === null) ? (a === null) - (b === null) : (a > b ? 1 : a < b ? -1 : 0) * dir) || x.dataset.i - y.dataset.i).map(x => x[0]);
+      }
+      grid.append(...order);
+    };
     const apply = (push = true) => {
       showBars();
       const sel = Object.fromEntries(NAMES.map(n => [n, checked(n)]));
-      const q = terms(search.value);
-      // какие карточки подходят под запрос: все слова — или «похожие», если точных нет (12.12.2026)
-      const rq = q.length ? rank(cards, c => c.dataset.q, q) : null, okQ = rq && new Set(rq.items);
+      // какие карточки подходят под запрос — то же правило, что в шапке: точные, а если их нет — ближайшие с пояснением (17.12.2026)
+      const rq = search.value.trim() ? find(cards, c => c.dataset.q, search.value) : null, okQ = rq && new Set(rq.items);
       // в карточке с двумя материалами пара «материал + цвет» должна существовать
       const combo = (c, mats = [], cols = []) => !c.dataset.cm || !mats.length || !cols.length || mats.some(m => cols.some(k => c.dataset.cm.split("|").includes(m + ":" + k)));
       const pass = (c, skip) => (!okQ || okQ.has(c)) &&
@@ -672,7 +842,7 @@
       const ROW_SKIP = { magnitnye: ["mt"] };
       const gOpen = sel.g && sel.g.length ? sel.g : [...new Set(cards.flatMap(groupsOf))];
       // ряд только для своего раздела: «Что показать» (светильники / трек и углы) — только у магнитного трека (владелец 13.11.2026)
-      const ROW_ONLY = { mw: "magnitnye" };
+      const ROW_ONLY = { mw: "magnitnye", dw: "drajvery", vo: "drajvery" };
       const skip = [...(gOpen.length === 1 ? ROW_SKIP[gOpen[0]] || [] : []),
         ...Object.keys(ROW_ONLY).filter(nm => !(gOpen.length === 1 && gOpen[0] === ROW_ONLY[nm]))];
       skip.forEach(nm => $$(`[data-bar] input[name=${nm}]`).forEach(x => {
@@ -691,11 +861,20 @@
       title.textContent = cl.length === 1 && !boxes("g").length ? title0 + " · " + cl[0]
         : cl.length === 1 ? "Коллекция " + cl[0] + (gl.length === 1 ? ": " + gl[0].toLowerCase() : "")
         : gl.length === 1 ? gl[0] + (pl.length === 1 ? " " + pl[0] : "") : pl.length === 1 && !gl.length ? pl[0] : title0;
-      found.textContent = n === cards.length ? intro : (rq && rq.near && n ? "Точно не нашлось, похожие: " : "Найдено: ") + plural(n, "позиция", "позиции", "позиций");
+      found.textContent = n === cards.length ? intro : (rq && rq.note && n ? rq.note + " " : "Найдено: ") + plural(n, "позиция", "позиции", "позиций");
       // выбрана одна коллекция — её снимки в интерьере над карточками; блок «функции на клавише» — только когда среди найденного есть панели
       const panelsShown = cards.some(c => !c.hidden && c.dataset.g === "paneli");
       $$("[data-int]").forEach(x => { x.hidden = !(sel.coll && sel.coll.length === 1 && sel.coll[0] === x.dataset.int) || (x.classList.contains("keyx") && !panelsShown); });
       empty.hidden = n > 0;
+      // плитки разделов — только пока ничего не выбрано (17.12.2026)
+      const picked = NAMES.reduce((s, nm) => s + (nm === "p" && $(".sys-switch button") ? 0 : sel[nm].length), 0);
+      if (secsBox) secsBox.hidden = !!search.value.trim() || NAMES.some(nm => sel[nm].length);
+      fo.textContent = "Фильтры" + (picked ? ` (${picked})` : "");
+      fo.hidden = !$$("fieldset:not(.fs-sys)", side).length && bars.every(b => b.hidden);
+      $$("[data-f-show]").forEach(x => { x.textContent = n ? "Показать " + plural(n, "позицию", "позиции", "позиций") : "Ничего не нашлось"; });
+      sortMenu(n); arrange(rq);
+      if (push) { limit = PART; keepLimit(); }
+      portion();
       const resetRow = $(".bar-reset");
       if (resetRow) resetRow.hidden = !search.value && !NAMES.some(n => sel[n].length);
       // выбран один цвет — ссылка карточки откроет нужный вариант
@@ -742,6 +921,10 @@
     const keep = (el, fn) => {
       const y = el.getBoundingClientRect().top;
       fn();
+      if (side.classList.contains("open")) {  // панель «Фильтры» на телефоне: ряды появились или исчезли — то, что нажали, остаётся под пальцем
+        if (el.getClientRects().length) side.scrollTop += el.getBoundingClientRect().top - y;
+        return;
+      }
       if (grid.getBoundingClientRect().top < 0) {
         const st = getComputedStyle($("#cat-side")), at = st.position === "sticky" ? parseFloat(st.top) : $(".top").offsetHeight + 8;
         window.scrollTo({ top: scrollY + $(".cat-layout").getBoundingClientRect().top - at, behavior: "instant" });
@@ -755,20 +938,32 @@
     })));
     $$("[data-clear]").forEach(b => b.addEventListener("click", () => keep(b, () => { boxes(b.dataset.clear).forEach(x => x.checked = false); apply(); })));
     search.addEventListener("input", () => apply());
-    $("[data-reset]").addEventListener("click", ev => keep(ev.currentTarget, () => { $$("[data-fl] input").forEach(x => x.checked = false); search.value = ""; apply(); }));
+    $$("[data-reset]").forEach(b => b.addEventListener("click", ev => keep(ev.currentTarget, () => { $$("[data-fl] input").forEach(x => x.checked = false); search.value = ""; apply(); })));
     // сортировка
-    $("[data-sort]").addEventListener("change", ev => {
-      const v = ev.target.value, k = v.replace("-", ""), dir = v.startsWith("-") ? -1 : 1;
-      const val = c => k === "p" ? +c.dataset.price : k === "n" ? c.dataset.n : k === "c" ? (c.dataset.coll || "яяя") + " " + c.dataset.n : +c.dataset.i;
-      cards.slice().sort((x, y) => { const a = val(x), b = val(y); return (a > b ? 1 : a < b ? -1 : 0) * dir; }).forEach(c => grid.appendChild(c));
-    });
+    sortSel.addEventListener("change", () => apply());
     // плитка / список — запоминаем у посетителя
     const setView = v => { grid.classList.toggle("list", v === "list"); $$("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === v))); try { localStorage.setItem("hdl-view", v); } catch {} };
     $$("[data-view]").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
     try { if (localStorage.getItem("hdl-view") === "list") setView("list"); } catch {}
     // фильтры на телефоне
-    const fo = $("[data-f-open]"), side = $("#cat-side");
-    fo.addEventListener("click", () => { const o = side.classList.toggle("open"); fo.setAttribute("aria-expanded", String(o)); });
+    // одна кнопка «Фильтры (n)» (17.12.2026): панель на весь экран, ряды над товарами на узком экране переезжают в неё
+    const barHome = document.createComment("bars"), narrow = matchMedia("(max-width: 980px)");
+    if (bars.length) bars[0].before(barHome);
+    const setSide = on => {
+      side.classList.toggle("open", on); fo.setAttribute("aria-expanded", String(on));
+      document.documentElement.classList.toggle("fp-on", on);
+      if (on) { side.setAttribute("role", "dialog"); side.setAttribute("aria-modal", "true"); side.scrollTop = 0; $("[data-f-close]", side).focus(); }
+      else { side.removeAttribute("role"); side.removeAttribute("aria-modal"); }
+    };
+    const closeSide = () => {
+      setSide(false); fo.focus({ preventScroll: true });
+      if (grid.getBoundingClientRect().top < 0) window.scrollTo({ top: scrollY + $(".cat-tools").getBoundingClientRect().top - $(".top").offsetHeight - 8, behavior: "instant" });
+    };
+    const placeBars = () => { if (narrow.matches) $("[data-f-bars]", side).append(...bars); else { if (bars.length) barHome.after(...bars); setSide(false); } };
+    placeBars(); narrow.addEventListener?.("change", placeBars);
+    fo.addEventListener("click", () => setSide(true));
+    $$("[data-f-close], [data-f-show]", side).forEach(b => b.addEventListener("click", closeSide));
+    document.addEventListener("keydown", ev => { if (ev.key === "Escape" && side.classList.contains("open")) closeSide(); });
     $$("[data-bar-more]").forEach(b => b.addEventListener("click", () => {
       const bar = b.parentElement, on = !bar.classList.contains("open");
       bar.dataset.manual = on ? "open" : "closed";  // выбор посетителя сохраняется при смене фильтров
@@ -787,6 +982,7 @@
     if (qs.get("q")) search.value = qs.get("q");
     const OLD_G = { dimmery: "upravlenie-svetom", "bloki-pitaniya": "sistemnye" };  // разделы объединены 03.11.2026; «rele» — снова раздел (10.11.2026)
     NAMES.forEach(nm => qs.getAll(nm).forEach(v => { v = nm === "g" ? OLD_G[v] || v : v; boxes(nm).forEach(x => { if (x.value === v) x.checked = true; }); }));
+    try { limit = Math.max(PART, +sessionStorage.getItem(limitKey()) || 0); } catch {}
     apply(false);
   }
 
