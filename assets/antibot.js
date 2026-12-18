@@ -3,10 +3,10 @@
    Что делает:
    - каждой форме с полем телефона (input[type=tel] или name="phone") добавляет скрытую ловушку name="website"
      и запоминает время открытия формы (первый показ или первый фокус);
-   - маска телефона +375 (__) ___-__-__ (80… и 0… переводит в +375);
+   - маска телефона: +375 (__) ___-__-__, для +7 — +7 (___) ___-__-__, другие страны — как ввели (17.12.2026: принимаем любые номера);
    - AVAntibot.fields(form) → {website, ab_ms}: добавить к данным заявки перед отправкой;
-   - AVAntibot.phoneBy(value) → '+375XXXXXXXXX' или '' (те же правила, что на сервере);
-   - AVAntibot.phoneHint(form, show) показывает или прячет подсказку «Укажите белорусский номер… или напишите в Telegram / Viber».
+   - AVAntibot.phoneBy(value) → номер в виде '+цифры' (любая страна) или '' если это не номер (те же правила, что на сервере);
+   - AVAntibot.phoneHint(form, show) показывает или прячет подсказку «Проверьте номер: нужен полный, с кодом страны…».
    - AVAntibot.done(form, {box, title, text, phone}) после приёма заявки прячет форму (или весь блок box) и на её месте крупно пишет «Заявка принята»;
      кнопка «Отправить ещё одну заявку» возвращает форму. Вызывать только после ответа сервера ok.
    Ссылки на мессенджеры берутся из window.AV_MESSENGERS = {telegram: '…', viber: '…'} (задаёт сайт), иначе подсказка без них. */
@@ -28,34 +28,58 @@
     return d;
   }
 
+  // Любой номер (владелец 17.12.2026: «любые номера, российские в обязательном порядке»). Возвращает номер в виде +цифры или '' если это не номер.
+  // Беларусь: +375 и 9 цифр (также 80…, 0… и 9 цифр без кода). Россия и Казахстан: +7 и 10 цифр (также 8… и 9… без кода). Остальные страны: от 8 до 15 цифр.
   function phoneBy(v) {
-    var d = digits(v), n;
+    var d = digits(v), n = '';
     if (d.length === 12 && d.slice(0, 3) === '375') n = d.slice(3);
     else if (d.length === 11 && d.slice(0, 2) === '80') n = d.slice(2);
     else if (d.length === 10 && d.charAt(0) === '0') n = d.slice(1);
     else if (d.length === 9) n = d;
-    else return '';
-    return CODES.test(n) ? '+375' + n : '';
+    if (n && CODES.test(n)) return '+375' + n;
+    if (d.slice(0, 3) === '375') return d.length === 12 ? '+' + d : '';
+    if (d.length === 11 && (d.charAt(0) === '7' || d.charAt(0) === '8')) return '+7' + d.slice(1);
+    if (d.length === 10 && d.charAt(0) === '9') return '+7' + d;
+    if (d.charAt(0) === '7' && String(v).replace(/^\s+/, '').charAt(0) === '+') return '';   // +7 и не 10 цифр — номер не дописан
+    return d.length >= 8 && d.length <= 15 && d.charAt(0) !== '0' ? '+' + d : '';
   }
 
-  // чужой номер (+7…, 7…, 9…) не переписываем под +375: человек видит, что ввёл, и подсказку
-  function foreign(v) {
-    var raw = String(v || '').replace(/^\s+/, ''), d = digits(raw);
-    if (!d) return false;
-    if (raw.charAt(0) === '+') return d.length >= 3 ? d.slice(0, 3) !== '375' : '375'.indexOf(d) !== 0;
-    return /^[5679]/.test(d);
+  function ru(n, deleting) {   // +7 (916) 123-45-67
+    n = n.slice(0, 10);
+    if (!n) return deleting ? '+7' : '+7 (';
+    var s = '+7 (' + n.slice(0, 3);
+    if (n.length > 3) s += ') ' + n.slice(3, 6);
+    if (n.length > 6) s += '-' + n.slice(6, 8);
+    if (n.length > 8) s += '-' + n.slice(8, 10);
+    return s;
   }
 
-  function format(v, deleting) {
-    if (/^\s*\+\s*$/.test(String(v || ''))) return '+';
-    if (foreign(v)) return String(v);
-    var d = digits(v), n = national(d).slice(0, 9);
+  function by(n, d, deleting) {   // +375 (29) 123-45-67
+    n = n.slice(0, 9);
     if (!n) return d && !deleting ? '+375 (' : '';
     var s = '+375 (' + n.slice(0, 2);
     if (n.length > 2) s += ') ' + n.slice(2, 5);  // «) » только когда есть следующая цифра, иначе Backspace не стирает код
     if (n.length > 5) s += '-' + n.slice(5, 7);
     if (n.length > 7) s += '-' + n.slice(7, 9);
     return s;
+  }
+
+  // Маска по тому, что набирают: +375… и 80… — белорусская, +7…, 8 9… и 9… — российская, другой код страны — как ввели (только + и цифры с пробелами).
+  // В пустом поле стоит «+375 (»: если поверх него набирают 7…, 8 9… или 9… — это российский номер, код меняем на +7.
+  function format(v, deleting) {
+    var raw = String(v || '').replace(/^\s+/, ''), d = digits(raw), plus = raw.charAt(0) === '+';
+    if (!d) return plus ? '+' : '';
+    if (plus && '375'.indexOf(d) === 0 && d.length < 3) return '+' + d;          // набирают +3, +37
+    if (plus && d.slice(0, 3) === '375' || !plus && /^(375|80|0|[1-4])/.test(d)) {
+      var n = national(d);
+      if (/^[79]/.test(n) || /^8[1-9]/.test(n)) return ru(n.charAt(0) === '9' ? n : n.slice(1), deleting);
+      if (/^[56]/.test(n)) return '+' + n.slice(0, 15);
+      return by(n, d, deleting);
+    }
+    if (d.charAt(0) === '7') return ru(d.slice(1), deleting);
+    if (!plus && d.charAt(0) === '8') return d.length === 1 ? '8' : ru(d.slice(1), deleting);
+    if (!plus && d.charAt(0) === '9') return ru(d, deleting);
+    return '+' + d.slice(0, 15);                                                  // другая страна
   }
 
   function phoneInputs(form) {
@@ -117,8 +141,8 @@
       var m = window.AV_MESSENGERS || {}, links = [];
       if (m.telegram) links.push('<a href="' + esc(m.telegram) + '" target="_blank" rel="noopener">Telegram</a>');
       if (m.viber) links.push('<a href="' + esc(m.viber) + '">Viber</a>');
-      box.innerHTML = 'Укажите белорусский номер <span style="white-space:nowrap">+375 (__) ___-__-__</span>' +
-        (links.length ? ' или напишите нам в ' + links.join(' / ') : '') + '.';
+      box.innerHTML = 'Проверьте номер: нужен полный, с кодом страны. Например, <span style="white-space:nowrap">+375 (29) 123-45-67</span> или <span style="white-space:nowrap">+7 (916) 123-45-67</span>' +
+        (links.length ? '. Или напишите нам в ' + links.join(' / ') : '') + '.';
       var inp = phoneInputs(form)[0];
       var lab = inp && inp.closest ? inp.closest('label') : null, at = lab || inp;
       if (at && at.parentNode) at.parentNode.insertBefore(box, at.nextSibling); else form.appendChild(box);

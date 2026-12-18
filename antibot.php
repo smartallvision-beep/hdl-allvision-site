@@ -17,16 +17,23 @@ const AV_AB_MIN_MS = 3000;      // быстрее 3 секунд форму не
 const AV_AB_RATE = 3;           // принятых заявок с одного IP
 const AV_AB_RATE_WINDOW = 3600; // за час
 
-/** Телефон Беларуси → '+375XXXXXXXXX' или '' если номер не белорусский.
- *  Принимает 375…, 80…, 0… и 9 цифр без префикса; коды: мобильные 25, 29, 33, 44; городские 15, 16, 17, 21, 22, 23. */
+/** Телефон любой страны → '+цифры' или '' если это не номер (владелец 17.12.2026: принимаем любые номера, российские обязательно).
+ *  Беларусь: 375…, 80…, 0… и 9 цифр без префикса (коды 25, 29, 33, 44, 15, 16, 17, 21, 22, 23) → '+375XXXXXXXXX'.
+ *  Россия и Казахстан: +7… / 8… (11 цифр) или 9… (10 цифр) → '+7XXXXXXXXXX'. Остальные страны: от 8 до 15 цифр.
+ *  Имя функции прежнее: её зовут lead.php шести сайтов. */
 function av_phone_by(string $raw): string {
     $d = preg_replace('/\D+/', '', $raw);
+    $n = '';
     if (strlen($d) === 12 && strncmp($d, '375', 3) === 0) $n = substr($d, 3);
     elseif (strlen($d) === 11 && strncmp($d, '80', 2) === 0) $n = substr($d, 2);
     elseif (strlen($d) === 10 && $d[0] === '0') $n = substr($d, 1);
     elseif (strlen($d) === 9) $n = $d;
-    else return '';
-    return preg_match('/^(25|29|33|44|1[5-7]|2[1-3])\d{7}$/', $n) ? '+375' . $n : '';
+    if ($n !== '' && preg_match('/^(25|29|33|44|1[5-7]|2[1-3])\d{7}$/', $n)) return '+375' . $n;
+    if (strncmp($d, '375', 3) === 0) return strlen($d) === 12 ? '+' . $d : '';
+    if (strlen($d) === 11 && ($d[0] === '7' || $d[0] === '8')) return '+7' . substr($d, 1);
+    if (strlen($d) === 10 && $d[0] === '9') return '+7' . $d;
+    if ($d !== '' && $d[0] === '7' && ltrim($raw)[0] === '+') return '';
+    return strlen($d) >= 8 && strlen($d) <= 15 && $d[0] !== '0' ? '+' . $d : '';
 }
 
 function av_ab_ip(): string {
@@ -103,11 +110,11 @@ function av_antibot(array $in, string $site, string $dir, string $phone, array $
         av_ab_log($dir, $site, 'больше ' . AV_AB_RATE . ' в час с IP', $phone);
         return $res('silent', 'частота');
     }
-    // 5. телефон только Беларусь; человеку показываем подсказку с мессенджерами
+    // 5. телефон: любой страны, но полный номер; человеку показываем подсказку
     $by = av_phone_by($phone);
     if ($by === '') {
-        av_ab_log($dir, $site, 'номер не белорусский', $phone);
-        return $res('phone', 'номер не белорусский');
+        av_ab_log($dir, $site, 'не похоже на номер', $phone);
+        return $res('phone', 'не похоже на номер');
     }
     return $res('ok', '', $by);
 }
