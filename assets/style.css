@@ -1344,3 +1344,7 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
 .av-pres-in > * { min-width: 0; }
 .av-shots { min-width: 0; max-width: 100%; padding: 10px 16px 18px; scroll-padding-inline: 16px; background: rgba(42,11,46,.04); border-radius: 22px; }
 .av-pres.alt .av-shots { background: rgba(255,255,255,.55); }
+
+/* «что это такое» над плитками карточки (18.12.2026) */
+.av-what { max-width: 900px; margin: 0 0 22px; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.5; }
+.av-what p { margin: 0; } .av-what b { color: var(--av3, #7a1f6e); }

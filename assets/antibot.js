@@ -4,6 +4,8 @@
    - каждой форме с полем телефона (input[type=tel] или name="phone") добавляет скрытую ловушку name="website"
      и запоминает время открытия формы (первый показ или первый фокус);
    - маска телефона: +375 (__) ___-__-__, для +7 — +7 (___) ___-__-__, другие страны — как ввели (17.12.2026: принимаем любые номера);
+     поле телефона ведёт только этот модуль (18.12.2026): «+375 (» по умолчанию в пустом поле, стирание по одному знаку до пустого,
+     стёртый код больше не навязывается, правка в середине номера без прыжка курсора. Свой код сайта для поля телефона — только там, где модуля нет;
    - AVAntibot.fields(form) → {website, ab_ms}: добавить к данным заявки перед отправкой;
    - AVAntibot.phoneBy(value) → номер в виде '+цифры' (любая страна) или '' если это не номер (те же правила, что на сервере);
    - AVAntibot.phoneHint(form, show) показывает или прячет подсказку «Проверьте номер: нужен полный, с кодом страны…».
@@ -56,7 +58,7 @@
 
   function by(n, d, deleting) {   // +375 (29) 123-45-67
     n = n.slice(0, 9);
-    if (!n) return d && !deleting ? '+375 (' : '';
+    if (!n) return deleting ? '+375' : '+375 (';   // стирание: «+375 (» → «+375» → «+37» → «+3» → «+» → пусто, по одному знаку (владелец 18.12.2026)
     var s = '+375 (' + n.slice(0, 2);
     if (n.length > 2) s += ') ' + n.slice(2, 5);  // «) » только когда есть следующая цифра, иначе Backspace не стирает код
     if (n.length > 5) s += '-' + n.slice(5, 7);
@@ -66,14 +68,15 @@
 
   // Маска по тому, что набирают: +375… и 80… — белорусская, +7…, 8 9… и 9… — российская, другой код страны — как ввели (только + и цифры с пробелами).
   // В пустом поле стоит «+375 (»: если поверх него набирают 7…, 8 9… или 9… — это российский номер, код меняем на +7.
-  function format(v, deleting) {
+  // keepBy: в поле уже набран белорусский номер и его правят (стёрли цифру кода оператора) — код страны не трогаем
+  function format(v, deleting, keepBy) {
     var raw = String(v || '').replace(/^\s+/, ''), d = digits(raw), plus = raw.charAt(0) === '+';
     if (!d) return plus ? '+' : '';
     if (plus && '375'.indexOf(d) === 0 && d.length < 3) return '+' + d;          // набирают +3, +37
     if (plus && d.slice(0, 3) === '375' || !plus && /^(375|80|0|[1-4])/.test(d)) {
       var n = national(d);
-      if (/^[79]/.test(n) || /^8[1-9]/.test(n)) return ru(n.charAt(0) === '9' ? n : n.slice(1), deleting);
-      if (/^[56]/.test(n)) return '+' + n.slice(0, 15);
+      if (!keepBy && (/^[79]/.test(n) || /^8[1-9]/.test(n))) return ru(n.charAt(0) === '9' ? n : n.slice(1), deleting);
+      if (!keepBy && /^[56]/.test(n)) return '+' + n.slice(0, 15);
       return by(n, d, deleting);
     }
     if (d.charAt(0) === '7') return ru(d.slice(1), deleting);
@@ -106,20 +109,83 @@
       });
       io.observe(form);
     } else start(form);
+    form.addEventListener('reset', function () {
+      Array.prototype.forEach.call(phoneInputs(form), function (inp) { inp.__abCleared = false; inp.__abPrev = ''; });
+    });
     Array.prototype.forEach.call(phoneInputs(form), function (inp) {
-      if (!inp.placeholder || /\d/.test(inp.placeholder) === false) inp.placeholder = '+375 (__) ___-__-__';
+      var PH = '+375 (__) ___-__-__';
+      inp.placeholder = PH;
       inp.setAttribute('inputmode', 'tel');
+      inp.__abPrev = inp.value;
+      function toEnd() { try { var L = inp.value.length; inp.setSelectionRange(L, L); } catch (x) {} }
       inp.addEventListener('focus', function () {
-        if (!inp.value) inp.value = '+375 (';
-        setTimeout(function () { try { var L = inp.value.length; inp.setSelectionRange(L, L); } catch (x) {} }, 0);
+        // в активном пустом поле серый образец «+375 (__)…» выглядит как нестёртый код: прячем его, пока поле в работе
+        inp.placeholder = '';
+        // код по умолчанию ставим, пока человек сам его не стёр; стёр — больше не навязываем
+        if (!inp.value && !inp.__abCleared) {
+          inp.value = '+375 (';
+          // на телефоне касание ставит курсор в начало поля уже после фокуса: возвращаем его за код
+          toEnd(); setTimeout(toEnd, 0); setTimeout(toEnd, 60);
+        }
+        inp.__abPrev = inp.value;
       });
-      inp.addEventListener('blur', function () { if (digits(inp.value).length <= 3) inp.value = ''; });
+      // пока в поле один код страны, касание или щелчок внутри кода ставит курсор за него; когда номер набран, курсор свободен (правка в середине)
+      ['click', 'pointerup'].forEach(function (ev) {
+        inp.addEventListener(ev, function () {
+          var s = null, e2 = null;
+          try { s = inp.selectionStart; e2 = inp.selectionEnd; } catch (x) {}
+          if (s === e2 && /^\+(375|7)( \()?$/.test(inp.value)) toEnd();
+        });
+      });
+      inp.addEventListener('blur', function () {
+        inp.placeholder = PH;
+        if (/^\+?(3|37|375)?[\s(]*$/.test(inp.value)) inp.value = '';   // остался один код по умолчанию или его обрывок — поле пустое
+        inp.__abPrev = inp.value;
+      });
       inp.addEventListener('input', function (e) {
-        var f = format(inp.value, e && e.inputType && e.inputType.indexOf('delete') === 0);
-        if (inp.value !== f) inp.value = f;
-        if (phoneBy(inp.value)) phoneHint(form, false);
+        var v = inp.value, t = (e && e.inputType) || '', prev = inp.__abPrev || '';
+        // стирание: по типу события, а где клавиатура телефона его не сообщает — по тому, что текст стал короче
+        var del = t.indexOf('delete') === 0 || (!/^insert(Text|FromPaste|FromDrop|ReplacementText)$/.test(t) && v.length < prev.length);
+        var pos = null;
+        try { pos = inp.selectionStart; } catch (x) {}
+        var atEnd = pos == null || pos >= v.length;
+        // цифры, набранные перед «+» (на телефоне касание ставит курсор в начало), переносим в конец
+        var lead = v.match(/^([\d\s()\-]+)(\+.*)$/);
+        if (lead) { v = lead[2] + lead[1]; atEnd = true; }
+        var k = atEnd ? 0 : digits(v.slice(0, pos)).length;
+        // стёрли не цифру, а скобку, пробел или дефис внутри номера: маска вернула бы знак на место, и нажатие пропало бы зря.
+        // Поэтому стираем соседнюю цифру: Backspace — ту, что перед курсором, Delete — ту, что после
+        if (del && !atEnd && !lead && v !== prev && digits(v) === digits(prev)) {
+          var fwd = t === 'deleteContentForward', idx = fwd ? k : k - 1, seen = -1, out = '';
+          if (idx >= 0) {
+            for (var j = 0; j < v.length; j++) {
+              var ch = v.charAt(j);
+              if (/\d/.test(ch) && ++seen === idx) continue;
+              out += ch;
+            }
+            v = out;
+            if (!fwd) k--;
+          }
+        }
+        var keepBy = /^\+375/.test(prev) && digits(prev).length > 3 && /^\s*\+375/.test(v);
+        var f = format(v, del, keepBy);
+        if (inp.value !== f) {
+          inp.value = f;
+          // правка в середине номера: курсор остаётся после той же цифры, а не прыгает в конец
+          if (!atEnd) { var c = caretAfter(f, k); try { inp.setSelectionRange(c, c); } catch (x) {} }
+        }
+        if (!f) inp.__abCleared = true;
+        inp.__abPrev = f;
+        if (phoneBy(f)) phoneHint(form, false);
       });
     });
+  }
+
+  // место в строке сразу после k-й цифры (k = 0 — после «+»)
+  function caretAfter(s, k) {
+    if (!k) return s.charAt(0) === '+' ? 1 : 0;
+    for (var i = 0; i < s.length; i++) if (/\d/.test(s.charAt(i)) && --k === 0) return i + 1;
+    return s.length;
   }
 
   function fields(form) {
