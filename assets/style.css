@@ -1337,3 +1337,5 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
   .av-tiles ol { grid-template-columns: 1fr 1fr; } .av-tiles { margin-top: 0; padding-top: 20px; }
 }
 @media (max-width: 560px) { .av-tiles ol { grid-template-columns: 1fr; } .av-phone { width: 170px; } .av-hero-in { padding-top: 24px; } }
+.av-page [id] { scroll-margin-top: calc(var(--top-h, 128px) + 12px); }
+@media (max-width: 980px) { .av-page [id] { scroll-margin-top: calc(var(--top-h, 60px) + 12px); } }
