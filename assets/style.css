@@ -1348,3 +1348,18 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
 /* «что это такое» над плитками карточки (18.12.2026) */
 .av-what { max-width: 900px; margin: 0 0 22px; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.5; }
 .av-what p { margin: 0; } .av-what b { color: var(--av3, #7a1f6e); }
+
+/* подбор: вторая форма посреди карточки (18.12.2026) */
+.av-ask { background: linear-gradient(135deg, var(--av1, #2a0b2e), var(--av2, #5b1250)); color: #fff; padding: 48px 0; }
+.av-ask-in { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+.av-ask-in > * { min-width: 0; }
+.av-ask h2 { color: #fff; margin: 8px 0 12px; font-size: clamp(26px, 3vw, 36px); line-height: 1.15; }
+.av-ask p, .av-ask li { color: #f3dcea; font-size: 17px; line-height: 1.5; }
+.av-ask ul { padding-left: 20px; margin: 10px 0 0; }
+.av-ask .lead { margin: 0; max-width: none; background: #fff; color: var(--ink); box-shadow: 0 18px 50px rgba(0,0,0,.25); }
+.av-ask .lead p { color: var(--muted); font-size: 14px; }
+@media (max-width: 860px) { .av-ask-in { grid-template-columns: 1fr; gap: 22px; } .av-ask { padding: 36px 0; } }
+
+/* строка под ценой крупно: доставка СДЭК и подбор (просьба владельца 18.12.2026, «раза в 3 крупнее») */
+.av-under { font-size: clamp(20px, 2.3vw, 30px); line-height: 1.35; margin-top: 18px; color: #f3dcea; }
+.av-under b { color: #fff; display: block; }
