@@ -1363,3 +1363,9 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
 /* строка под ценой крупно: доставка СДЭК и подбор (просьба владельца 18.12.2026, «раза в 3 крупнее») */
 .av-under { font-size: clamp(20px, 2.3vw, 30px); line-height: 1.35; margin-top: 18px; color: #f3dcea; }
 .av-under b { color: #fff; display: block; }
+.g-get-a { color: inherit; text-decoration: none; } .g-get-a:hover b { color: var(--brand); } .g-get-a span { color: #3d343b; }
+/* 21.12.2026: плитка «Музыка по всему дому» на /umnyj-dom/ — седьмая, на всю строку: снимок слева, текст справа */
+.g-gets .g-get-a { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 2fr; column-gap: 18px; align-items: center; background: var(--brand-soft); border-radius: var(--r); padding: 12px; }
+.g-gets .g-get-a img { grid-row: span 2; margin: 0; }
+.g-gets .g-get-a b { font-size: 20px; align-self: end; } .g-gets .g-get-a span { font-size: 16px; align-self: start; }
+@media (max-width: 600px) { .g-gets .g-get-a { grid-template-columns: 1fr; } .g-gets .g-get-a img { grid-row: auto; margin-bottom: 4px; } }
