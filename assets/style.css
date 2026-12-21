@@ -1369,3 +1369,9 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
 .g-gets .g-get-a img { grid-row: span 2; margin: 0; }
 .g-gets .g-get-a b { font-size: 20px; align-self: end; } .g-gets .g-get-a span { font-size: 16px; align-self: start; }
 @media (max-width: 600px) { .g-gets .g-get-a { grid-template-columns: 1fr; } .g-gets .g-get-a img { grid-row: auto; margin-bottom: 4px; } }
+/* 21.12.2026: /umnyj-dom/ — ссылка на PDF для интеграторов HDL под плиткой «Музыка по всему дому» */
+.mus-pdf { margin: 12px 0 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mus-pdf a { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; color: var(--brand); text-decoration: none; }
+.mus-pdf a:hover { text-decoration: underline; }
+.mus-pdf .av-pdf { grid-row: auto; width: 40px; height: 46px; flex: none; background: linear-gradient(135deg, #b8287f, #ff7a59); }
+.mus-pdf small { color: #6b6169; }
