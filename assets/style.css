@@ -1375,3 +1375,9 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
 .mus-pdf a:hover { text-decoration: underline; }
 .mus-pdf .av-pdf { grid-row: auto; width: 40px; height: 46px; flex: none; background: linear-gradient(135deg, #b8287f, #ff7a59); }
 .mus-pdf small { color: #6b6169; }
+/* ролик на карточке мультирум-центра (21.12.2026) */
+.av-video { background: #fff; padding: 44px 0 8px; }
+.av-video h2 { margin: 0 0 6px; } .av-video-sub { margin: 0 0 18px; color: var(--muted); max-width: 760px; }
+.av-video video { display: block; width: 100%; max-width: 1100px; height: auto; aspect-ratio: 16 / 9; border-radius: 18px; background: #111;
+  box-shadow: 0 14px 40px rgba(42,11,46,.18); }
+@media (max-width: 600px) { .av-video { padding: 28px 0 4px; } .av-video video { border-radius: 12px; } }
