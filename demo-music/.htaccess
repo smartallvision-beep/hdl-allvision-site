@@ -1,0 +1,8 @@
+# скрытый показ «Музыка в доме»: браузер каждый раз сверяется с сервером, обновления подхватываются сразу (25.12.2026)
+<IfModule mod_expires.c>
+ExpiresActive Off
+</IfModule>
+<IfModule mod_headers.c>
+Header set Cache-Control "no-cache"
+Header unset Expires
+</IfModule>
