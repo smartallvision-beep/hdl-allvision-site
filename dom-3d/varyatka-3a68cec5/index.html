@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><title>Вар’ятка — макет сайта с записью</title>
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Dela+Gothic+One&family=Vollkorn:ital,wght@0,400;1,500&display=swap" rel="stylesheet">
+<script>addEventListener('load',()=>{const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Dela+Gothic+One&family=Vollkorn:ital,wght@0,400;1,500&display=swap';document.head.append(l);window.pageReady=1;document.querySelectorAll('video[data-poster]').forEach(v=>v.poster=v.dataset.poster)})</script>
 <script>(()=>{const R=document.documentElement;let H=0,W=0;
 const typing=()=>/INPUT|SELECT|TEXTAREA/.test((document.activeElement||{}).tagName);
 const calc=()=>{if(innerWidth>820){R.style.removeProperty('--H');H=0;W=innerWidth;return}if(typing())return;
@@ -250,6 +250,15 @@ header .logo{display:flex;align-items:center;gap:12px;padding:4px 0}.logo svg,.f
 .vn{position:absolute;top:14px;left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:99px;background:rgba(35,23,15,.55);color:#fff3dd;font-size:16px;font-weight:500;white-space:nowrap;pointer-events:none}
 /* v17: на телефоне тексты идут подряд, без пустых экранов */
 @media(max-width:820px){.step:not(#st0){--y:calc((var(--H,100svh) - 56px)*.45 + 46px);min-height:0;padding:0 20px 76px;scroll-margin-top:calc(var(--y) + 56px)}#st1{margin-top:calc(var(--H,100svh)*.24)}.step .nx{margin-top:22px}}
+/* v18: на телефоне каждый шаг отдельный блок своего цвета, между ними прядь-волна */
+.wv{display:none}
+@media(max-width:820px){.wv{display:block;position:absolute;left:0;top:0;width:100%;height:90px;pointer-events:none;overflow:visible}.wv .f{fill:var(--bk)}.wv g{fill:none;stroke:var(--tone)}.wv g path{vector-effect:non-scaling-stroke;stroke-width:3;stroke-linecap:round}.wv g path:nth-child(2){stroke-width:1.6;opacity:.75}.wv g path:nth-child(3){stroke-width:2;opacity:.6}.wv g path:nth-child(4){stroke-width:1.2;opacity:.45}.wv g path:nth-child(5){stroke-width:1.2;opacity:.35}
+.step:nth-child(odd)>.wv{transform:scaleX(-1)}
+#st1{--bk:rgb(47,37,32)}#st2{--bk:rgb(19,46,48)}#st3{--bk:rgb(66,28,33)}#st4{--bk:rgb(49,52,31)}#st5{--bk:rgb(58,38,24)}#st6{--bk:rgb(19,46,48)}
+.step:not(#st0){position:relative;margin-top:-56px;padding:122px 20px 112px;background:linear-gradient(var(--bk),var(--bk)) 0 89px/100% 100% no-repeat;scroll-margin-top:calc(var(--y) + 56px - 122px)}#st1.step:not(#st0){margin-top:calc(var(--H,100svh)*.06)}
+.step:not(#st0) h2{font-size:clamp(27px,7.9vw,34px);line-height:1.08;margin-bottom:16px}
+.steps{padding-bottom:0}.after{--bk:#fffaf0}.after:before{content:none}.after>.wv{top:auto;bottom:calc(100% - 1px)}
+.stage:after{background:linear-gradient(transparent calc(var(--l) - 26px),color-mix(in srgb,var(--vc) 16%,transparent) calc(var(--l) - 8px),color-mix(in srgb,var(--vc) 55%,transparent) calc(var(--l) + 12px),color-mix(in srgb,var(--vc) 88%,transparent) calc(var(--l) + 34px),var(--vc) calc(var(--l) + 60px))}}
 </style>
 </head>
 <body>
@@ -368,9 +377,13 @@ function scene(g,W,H,p,m,t){const mob=W<760,end=S.done?sm((p-5.3)/.6):0,r=sm((p-
  woman(g,W,H,'story',m,t,{k,x,y,sit})}
 /* карточки уходят под портрет и не закрывают лицо */
 const PORT=.45;
-function tuck(){const c=document.querySelector('.stage'),m=innerWidth<=820;if(!c)return;const b=c.getBoundingClientRect(),L=m?b.top+document.getElementById('st0').offsetHeight*PORT+6:b.top;
- document.querySelectorAll('.step:not(#st0) .in').forEach(e=>{const R=e.getBoundingClientRect(),t=L-R.top,z=e.style;if(t<=0){z.maskImage=z.webkitMaskImage=z.visibility='';return}
-  z.visibility=t>R.height?'hidden':'';const f=Math.min(84,t*1.6),q=[[0,0],[.2,.05],[.4,.22],[.6,.55],[.8,.86],[1,1]].map(a=>`rgba(0,0,0,${a[1]}) ${(t+f*a[0]).toFixed(1)}px`).join();z.maskImage=z.webkitMaskImage=`linear-gradient(${q})`})}
+const BG=[[47,37,32],[47,37,32],[19,46,48],[66,28,33],[49,52,31],[58,38,24],[19,46,48]];
+function tuck(){const c=document.querySelector('.stage'),m=innerWidth<=820;if(!c)return;const b=c.getBoundingClientRect(),L=m?b.top+document.getElementById('st0').offsetHeight*PORT+6:b.top;let vc=BG[0];
+ document.querySelectorAll('.step:not(#st0)').forEach((q,n)=>{const e=m?q:q.querySelector('.in'),o=m?q.querySelector('.in'):q;if(o.style.maskImage){o.style.maskImage=o.style.webkitMaskImage=o.style.visibility=''}
+  const R=e.getBoundingClientRect(),t=L-R.top,z=e.style;if(m&&!q.hidden&&n){const w=sm((L+100-R.top-45)/110);vc=vc.map((v,k)=>mix(v,BG[n+1][k],w))}
+  if(t<=0){if(z.maskImage)z.maskImage=z.webkitMaskImage=z.visibility='';return}
+  z.visibility=t>R.height?'hidden':'';const f=Math.min(m?36:84,t*1.6),g=[[0,0],[.2,.05],[.4,.22],[.6,.55],[.8,.86],[1,1]].map(a=>`rgba(0,0,0,${a[1]}) ${(t+f*a[0]).toFixed(1)}px`).join();z.maskImage=z.webkitMaskImage=`linear-gradient(${g})`});
+ if(m)c.style.setProperty('--vc',`rgb(${vc.map(Math.round)})`)}
 function place(){const a=[...document.querySelectorAll('.step:not([hidden])')];if(!a.length)return 0;const t0=innerWidth<=820?56:68,m=a[1]?parseFloat(getComputedStyle(a[1]).scrollMarginTop)||t0:t0,q=a.map((e,i)=>e.getBoundingClientRect().top-(i?m:t0));q.push(q[q.length-1]+a[a.length-1].offsetHeight);
  let p=0;for(let i=0;i<a.length;i++)if(q[i]<=2)p=i+Math.max(0,Math.min(1,-q[i]/Math.max(1,q[i+1]-q[i])));return p}
 let hm=.06;
@@ -378,7 +391,7 @@ let ribX=0,ribH=0,ribT=0,ribOn=!calm,ribIO;
 const vplay=v=>{if(ribOn&&v.dataset.in&&!document.querySelector('dialog[open]')){if(!v.src)v.src=v.dataset.src;v.muted=true;const p=v.play();p&&p.catch(()=>{})}else v.pause()},vall=()=>document.querySelectorAll('.rib video').forEach(vplay);
 function rib(T){const e=document.querySelector('.rib'),dt=Math.min(50,T-ribT)||0;ribT=T||0;if(!e)return;const r=e.getBoundingClientRect(),h=e.children[VD.length].offsetLeft-e.children[0].offsetLeft;
  if(!e.dataset.on){e.dataset.on=1;ribX=0;const st=()=>ribH=performance.now()+2200;['pointerdown','touchmove','wheel','keydown'].forEach(n=>e.addEventListener(n,st,{passive:true}));e.addEventListener('scroll',()=>{if(performance.now()<ribH)ribH=Math.max(ribH,performance.now()+1200)},{passive:true});
-  ribIO&&ribIO.disconnect();ribIO=new IntersectionObserver(l=>l.forEach(x=>{x.isIntersecting?x.target.dataset.in=1:delete x.target.dataset.in;vplay(x.target)}),{threshold:.05});e.querySelectorAll('video').forEach(v=>ribIO.observe(v))}
+  ribIO&&ribIO.disconnect();ribIO=new IntersectionObserver(l=>l.forEach(x=>{x.isIntersecting?x.target.dataset.in=1:delete x.target.dataset.in;vplay(x.target)}),{threshold:.05});e.querySelectorAll('video').forEach(v=>{if(window.pageReady)v.poster=v.dataset.poster;ribIO.observe(v)})}
  if(performance.now()<ribH||e.contains(document.activeElement)&&document.activeElement.matches(':focus-visible')){ribX=e.scrollLeft;return}
  if(!ribOn||r.bottom<0||r.top>innerHeight||document.querySelector('dialog[open]'))return;ribX+=dt*.034;if(ribX>=h)ribX-=h;e.scrollLeft=ribX}
 function vclose(){const d=document.getElementById('vd');if(d){const v=d.querySelector('video');v.pause();v.removeAttribute('src');v.load();d.remove();vall()}}
@@ -414,17 +427,18 @@ case 6:{const b=B.find(z=>z.id===S.done);return b?`<h2>Ждём вас!</h2><p s
 function keepS(){const a=document.getElementById('sn');if(a){S.n=a.value;S.p=document.getElementById('sp').value}}
 /* слово во всю ширину: один размер для всех положений ползунка */
 function fit(){const h=document.getElementById('hh');if(!h)return;const W=h.parentNode.clientWidth-(innerWidth<=820?40:0),t=h.textContent,o=h.style;o.display='inline-block';o.fontSize='100px';let w=0;for(const x of [...SLD.map(i=>LN[i][0]),t]){h.textContent=x;w=Math.max(w,h.getBoundingClientRect().width)}h.textContent=t;o.display='';o.fontSize=Math.min(innerWidth<=820?Math.min(84,(parseFloat(document.documentElement.style.getPropertyValue('--H'))||innerHeight)*.09):124,W/w*100)+'px'}
-addEventListener('resize',fit);if(document.fonts){document.fonts.ready.then(fit);document.fonts.addEventListener('loadingdone',fit)}
+addEventListener('resize',fit);if(document.fonts){document.fonts.ready.then(fit);document.fonts.addEventListener('loadingdone',()=>fit())}
 function ui(){if(S.v!=='home')return;keepS();const f=document.activeElement,q=f&&f.dataset&&f.dataset.a&&f.closest('.step')?`#${f.closest('.step').id} [data-a="${f.dataset.a}"]${f.dataset.v!==undefined?`[data-v="${f.dataset.v}"]`:''}`:0;
  const n=LN[S.s];document.getElementById('hh').textContent=n[0];document.getElementById('hp').textContent=n[1];document.getElementById('hs').textContent=document.getElementById('hs2').textContent=SV[S.s].n;fit();document.getElementById('sl').setAttribute('aria-valuetext',n[0]);
  document.getElementById('st6').hidden=!S.done;for(let i=1;i<7;i++)document.querySelector(`#st${i} .in`).innerHTML=part(i);document.querySelectorAll('.step canvas[data-lock]').forEach(lock);if(q){const e=document.querySelector(q);if(e)e.focus({preventScroll:true})}}
 document.addEventListener('input',e=>{if(e.target.id==='sl'){S.mad=+e.target.value;choose(SLD[Math.min(4,Math.floor(S.mad/20))]);ui()}});
 const LK=['1,205,180,136,#3d402c','2,118,40,46,#2c1014','3,160,98,62,#2a1a10','4,110,64,38,#1c110b','5,206,196,182,#4a3a35'];
 const ST7=['','dk','dk','pan','pan','pan','pan'];
+const WV=`<svg class="wv" viewBox="0 0 430 90" preserveAspectRatio="none" aria-hidden="true"><path class="f" d="M0 50C80 6 150 84 240 52S370 14 430 44V91H0Z"/><g><path d="M0 50C80 6 150 84 240 52S370 14 430 44"/><path d="M0 41C84 0 156 78 246 44S374 8 430 34"/><path d="M0 60C74 20 150 88 236 60S366 28 430 53"/><path d="M0 33C92-4 166 70 254 35S380 4 430 23"/><path d="M0 69C70 36 148 92 232 70S362 42 430 62"/></g></svg>`;
 function home(){return `<div class="story"><div class="stage"><canvas data-h="story" role="img" aria-label="Рисованная женщина в профиль. Сначала она выбирает, какой стать, потом сидит в кресле салона с кирпичными стенами"></canvas></div><div class="steps">
 <section class="step" id="st0"><div class="in box"><h1>Какой вы хотите стать?</h1><span class="lvl" id="hh"></span><p class="say" aria-live="polite"><span id="hp"></span> <b class="srv" id="hs"></b></p><div class="lb"><label for="sl">Тихая</label><b class="srv" id="hs2" aria-hidden="true"></b><span>Вар’ятка</span></div><input id="sl" type="range" min="0" max="100" value="${S.mad}" aria-label="Насколько смело"><button class="btn big" data-a="next" data-v="1">Пойдём в салон</button></div></section>
-${[1,2,3,4,5,6].map(i=>`<section class="step ${ST7[i]==='dk'?'dk':''}" id="st${i}"><div class="in ${ST7[i]==='pan'?'pan':''}"></div></section>`).join('')}</div></div>
-<div class="after"><section class="s" id="raboty"><div class="w"><h2>Наши вар’ятки</h2></div><div class="rib" tabindex="0" role="group" aria-label="Видео салона, листается вбок">${[0,1].map(q=>VD.map((v,i)=>`<button data-a="vid" data-v="${i}" class="t${i%4}" ${q?'aria-hidden="true" tabindex="-1"':`aria-label="Смотреть видео: ${v}"`}><video muted loop playsinline preload="none" poster="video/l${i+1}.jpg" data-src="video/l${i+1}.mp4" tabindex="-1" aria-hidden="true"></video><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>`).join('')).join('')}</div><div class="w"><div class="ribt"><p>Нажмите на кадр, откроется видео со звуком. Дальше листайте вправо и влево.</p><button class="btn line" data-a="mov">${ribOn?'Остановить ленту':'Включить движение'}</button></div></div></section>
+${[1,2,3,4,5,6].map(i=>`<section class="step ${ST7[i]==='dk'?'dk':''}" id="st${i}">${WV}<div class="in ${ST7[i]==='pan'?'pan':''}"></div></section>`).join('')}</div></div>
+<div class="after">${WV}<section class="s" id="raboty"><div class="w"><h2>Наши вар’ятки</h2></div><div class="rib" tabindex="0" role="group" aria-label="Видео салона, листается вбок">${[0,1].map(q=>VD.map((v,i)=>`<button data-a="vid" data-v="${i}" class="t${i%4}" ${q?'aria-hidden="true" tabindex="-1"':`aria-label="Смотреть видео: ${v}"`}><video muted loop playsinline preload="none" data-poster="video/l${i+1}.jpg" data-src="video/l${i+1}.mp4" tabindex="-1" aria-hidden="true"></video><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>`).join('')).join('')}</div><div class="w"><div class="ribt"><p>Нажмите на кадр, откроется видео со звуком. Дальше листайте вправо и влево.</p><button class="btn line" data-a="mov">${ribOn?'Остановить ленту':'Включить движение'}</button></div></div></section>
 <section class="s" id="uslugi"><div class="w"><h2>Все услуги и цены</h2>${SV.map(s=>`<button class="sv" data-a="book" data-v="${s.id}"><span>${s.n}</span><span class="mut">${du(s.d)}</span><span class="pr">${bp(s.p)}</span></button>`).join('')}</div></section>
 <footer id="kontakty"><div class="w"><h2>Приходите</h2><p>Минск, ул. Л. Беды, 39. Телефон, часы работы и карта появятся, когда салон пришлёт данные.</p><p style="margin-top:14px"><a style="color:#fff" href="https://www.tiktok.com/@salon_var_yatka">TikTok салона</a></p><div class="full" role="img" aria-label="Вар’ятка, салон красоты"><svg class="a"><use href="#lg-e"/></svg><svg class="b"><use href="#lg-w"/></svg><svg class="c"><use href="#lg-s"/></svg></div></div></footer></div>`}
 
