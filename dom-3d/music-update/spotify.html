@@ -23,7 +23,7 @@ button{background:#2a2e35;color:#eef0f2}[hidden]{display:none!important}
 <p id="p">Телефон должен быть в той же домашней сети, что и центр.</p>
 <a id="go" hidden>Вернуться в центр</a>
 <button id="cp" type="button" hidden>Скопировать адрес страницы</button>
-<p id="n" hidden>Не открывается? Скопируйте адрес и вставьте его в приложении AllVision Музыка: Настройки → Spotify → «Не получилось?».</p>
+<p id="n" hidden>Не открывается? Скопируйте адрес, вернитесь в приложение AllVision Музыка, на экран Spotify, и вставьте его в поле «Коснитесь → Вставить».</p>
 <noscript><p>Включите JavaScript или скопируйте адрес этой страницы и вставьте его в приложении AllVision Музыка.</p></noscript>
 </main>
 <script>
@@ -42,10 +42,10 @@ button{background:#2a2e35;color:#eef0f2}[hidden]{display:none!important}
   if (!st || (!code && !er)) { $("h").textContent = "Эта страница нужна для входа в Spotify"; $("p").textContent = "Откройте приложение AllVision Музыка: Настройки → Spotify → «Войти в Spotify»."; return; }
   $("cp").hidden = $("n").hidden = false;
   $("cp").onclick = function () {
-    var b = this, ok = function () { b.textContent = "Скопировано ✓"; }, no = function () { b.textContent = "Скопируйте адрес из строки браузера"; };
+    var b = this, ok = function () { b.textContent = "Скопировано ✓"; }, no = function () { b.textContent = "Скопируйте адрес из адресной строки"; };
     if (navigator.clipboard) navigator.clipboard.writeText(full).then(ok, no); else no();
   };
-  if (!h) { $("h").textContent = "Остался один шаг"; $("p").hidden = true; $("n").textContent = "Скопируйте адрес этой страницы и вставьте его в приложении AllVision Музыка: Настройки → Spotify → «Не получилось?»."; return; }
+  if (!h) { $("h").textContent = "Остался один шаг"; $("p").hidden = true; $("n").textContent = "Скопируйте адрес этой страницы, вернитесь в приложение AllVision Музыка, на экран Spotify, и вставьте его в поле «Коснитесь → Вставить»."; return; }
   to = "http://" + h + "/sp-login?" + (code ? "code=" + encodeURIComponent(code) : "error=" + encodeURIComponent(er)) + "&state=" + encodeURIComponent(st);
   $("go").href = to; $("go").hidden = false;
   setTimeout(function () { location.replace(to); }, 400);
