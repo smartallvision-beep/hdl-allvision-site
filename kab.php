@@ -1077,6 +1077,69 @@ case 'user_del':  // суперадмин удаляет человека (вл�
     kab_log('user_del ' . $u['id'] . ' ' . ($u['name'] ?: $u['tg_name']) . ' by ' . $me['id']);
     reply(200, ['ok' => true]);
 
+// ---- музыкальные центры (02.01.2027): только сотрудникам. Сводки принимает centr.php; команд центру нет ----
+case 'centres':  // список: сначала центры с предупреждениями
+    $need($staff);
+    $now = time();
+    $list = [];
+    foreach ($db->query('SELECT id, stat, stat_at, runs, bad, off, log_req, title, note, created_at FROM centres') as $c) {
+        $s = json_decode((string) $c['stat'], true) ?: [];
+        $at = $c['stat_at'] ? (int) strtotime((string) $c['stat_at']) : 0;
+        $rooms = $s['rooms'] ?? [];
+        $list[] = ['id' => $c['id'], 'code' => strtoupper(substr($c['id'], 0, 4)), 'title' => (string) $c['title'], 'name' => (string) ($s['name'] ?? ''),
+            'online' => $at > 0 && $now - $at <= KAB_CENTR_ONLINE && !(int) $c['off'], 'at' => $c['stat_at'], 'v' => (string) ($s['v'] ?? ''), 'upd' => (string) ($s['upd'] ?? ''),
+            'rooms' => count($rooms), 'play' => count(array_filter($rooms, function ($r) { return !empty($r['play']); })),
+            'off' => (bool) (int) $c['off'], 'warn' => kab_centr_warn($c, $now)];
+    }
+    usort($list, function ($x, $y) { return [!$x['warn'], mb_strtolower($x['title'] ?: $x['name'] ?: $x['code'])] <=> [!$y['warn'], mb_strtolower($y['title'] ?: $y['name'] ?: $y['code'])]; });
+    reply(200, ['ok' => true, 'centres' => $list, 'now' => kab_now()]);
+
+case 'centr_get':  // карточка: вся сводка, перезапуски, журналы
+    $need($staff);
+    $q = $db->prepare('SELECT * FROM centres WHERE id = ?');
+    $q->execute([(string) ($in['id'] ?? '')]);
+    $c = $q->fetch();
+    if (!$c) reply(404, ['ok' => false, 'error' => 'gone']);
+    $at = $c['stat_at'] ? (int) strtotime((string) $c['stat_at']) : 0;
+    $logs = $db->prepare('SELECT id, created_at, size FROM centr_logs WHERE cid = ? ORDER BY id DESC');
+    $logs->execute([$c['id']]);
+    reply(200, ['ok' => true, 'now' => kab_now(), 'centr' => ['id' => $c['id'], 'code' => strtoupper(substr($c['id'], 0, 4)), 'title' => (string) $c['title'], 'note' => (string) $c['note'],
+        'stat' => json_decode((string) $c['stat'], true) ?: null, 'at' => $c['stat_at'], 'created' => $c['created_at'], 'online' => $at > 0 && time() - $at <= KAB_CENTR_ONLINE && !(int) $c['off'],
+        'off' => (bool) (int) $c['off'], 'off_at' => $c['off_at'], 'log_req' => $c['log_req'], 'runs' => array_reverse(json_decode((string) $c['runs'], true) ?: []),
+        'warn' => kab_centr_warn($c, time()), 'logs' => array_map(function ($l) { return ['id' => (int) $l['id'], 'at' => $l['created_at'], 'size' => (int) $l['size']]; }, $logs->fetchAll())]]);
+
+case 'centr_set':  // название и заметка (где стоит, чей)
+    $need($staff && $post);
+    $u = $db->prepare('UPDATE centres SET title = ?, note = ? WHERE id = ?');
+    $u->execute([kab_clean($in['title'] ?? '', 80), kab_text($in['note'] ?? '', 2000), (string) ($in['id'] ?? '')]);
+    reply($u->rowCount() ? 200 : 404, ['ok' => (bool) $u->rowCount()]);
+
+case 'centr_logreq':  // «Запросить журнал»: центр увидит запрос в ответе на следующую сводку (до 5 минут)
+    $need($staff && $post);
+    $q = $db->prepare('SELECT off FROM centres WHERE id = ?');
+    $q->execute([(string) ($in['id'] ?? '')]);
+    $off = $q->fetchColumn();
+    if ($off === false) reply(404, ['ok' => false, 'error' => 'gone']);
+    if ((int) $off) reply(409, ['ok' => false, 'error' => 'off']);
+    $db->prepare('UPDATE centres SET log_req = ? WHERE id = ?')->execute([kab_now(), (string) $in['id']]);
+    reply(200, ['ok' => true]);
+
+case 'centr_log':  // текст журнала
+    $need($staff);
+    $q = $db->prepare('SELECT cid, created_at, body FROM centr_logs WHERE id = ?');
+    $q->execute([(int) ($in['id'] ?? 0)]);
+    $l = $q->fetch();
+    if (!$l) reply(404, ['ok' => false, 'error' => 'gone']);
+    reply(200, ['ok' => true, 'cid' => $l['cid'], 'at' => $l['created_at'], 'body' => (string) $l['body']]);
+
+case 'centr_del':  // «Удалить из списка»: центр и его журналы. Пришлёт сводку снова — заведётся заново
+    $need($staff && $post);
+    $db->beginTransaction();
+    $db->prepare('DELETE FROM centr_logs WHERE cid = ?')->execute([(string) ($in['id'] ?? '')]);
+    $db->prepare('DELETE FROM centres WHERE id = ?')->execute([(string) ($in['id'] ?? '')]);
+    $db->commit();
+    reply(200, ['ok' => true]);
+
 case 'files':  // документы: свои; сотрудник — все. Материалы — только сотрудникам
     $need((bool) $me, 401);
     $kind = ($in['kind'] ?? '') === 'mat' ? 'mat' : 'doc';

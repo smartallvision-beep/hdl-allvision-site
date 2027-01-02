@@ -2766,6 +2766,95 @@
       };
     };
 
+    // ---- музыкальные центры (02.01.2027, только сотрудникам): сводки раз в 5 минут принимает centr.php. Где какой включён, что играет,
+    // предупреждения, журнал по запросу. Команд центру нет: центр их не выполняет ----
+    const CEN_ST = { ready: "на связи", off: "выключена", connecting: "подключается", asleep: "спит", hung: "зависла", conflict: "конфликт", error: "ошибка", stopped: "остановлена", searching: "ищем" };
+    const cenWhen = s => s ? `${day(s).slice(0, 5)} ${s.slice(11, 16)}` : "";
+    const cenDur = x => { x = Math.max(0, Math.round(+x || 0)); const d = Math.floor(x / 86400), h = Math.floor(x % 86400 / 3600), m = Math.floor(x % 3600 / 60);
+      return d ? `${d} д ${h} ч` : h ? `${h} ч ${m} мин` : `${m} мин`; };
+    const cenMb = o => o && o.total ? `${Math.round(o.used)} из ${Math.round(o.total)} МБ (${Math.round(o.used / o.total * 100)} %)` : "—";
+    const cenName = c => esc(c.title || c.name || "Центр " + c.code);
+    let cenTimer = 0;
+    const tabCentres = async (openId) => {
+      clearTimeout(cenTimer);
+      if (openId) return cenCard(openId);
+      wait();
+      const j = await kabApi("centres").catch(() => ({}));
+      if (!j.ok) return failed();
+      panel.innerHTML = '<div class="cen">' + (j.centres.length
+        ? `<p class="muted small">Центры сами присылают сводку раз в 5 минут. Сначала — те, у кого проблема.</p><ul class="cen-list">` + j.centres.map(c =>
+          `<li><button type="button" class="cen-item${c.warn.length ? " bad" : ""}" data-cen="${esc(c.id)}"><span class="cen-top"><b>${cenName(c)}</b> <span class="cen-code">${esc(c.code)}</span>`
+          + ` <span class="st ${c.off ? "arch" : c.online ? "ok" : "wait"}">${c.off ? "помощь выключена" : c.online ? "на связи" : c.at ? "нет связи с " + cenWhen(c.at) : "нет связи"}</span></span>`
+          + `<span class="cen-sub">${c.v ? "версия " + esc(c.v) : ""}${c.upd ? ` · <b>есть новая ${esc(c.upd)}</b>` : ""}${c.rooms ? ` · играет ${c.play} из ${c.rooms}` : ""}</span>`
+          + (c.warn.length ? `<span class="cen-warn">${c.warn.map(esc).join(" · ")}</span>` : "") + "</button></li>").join("") + "</ul>"
+        : "<p>Центров пока нет. Центр появится здесь после первой сводки: через минуту после запуска программы, если в нём включена помощь.</p>") + "</div>";
+      panel.onclick = ev => { const b = ev.target.closest("[data-cen]"); if (b) cenCard(b.dataset.cen); };
+    };
+    const cenCard = async (id, note) => {
+      clearTimeout(cenTimer);
+      wait();
+      const j = await kabApi("centr_get&id=" + encodeURIComponent(id)).catch(() => ({}));
+      if (j.status === 404) return tabCentres();
+      if (!j.ok) return failed();
+      const c = j.centr, s = c.stat || {};
+      const row = (k, v) => v === "" || v == null ? "" : `<tr><th>${k}</th><td>${v}</td></tr>`;
+      const net = s.net ? ({ wifi: "Wi-Fi", cable: "кабель", net: "сеть" }[s.net.kind] || "—") + (s.net.q != null ? `, сигнал ${s.net.q} %` : "") : "";
+      const pw = s.power ? (s.power.now ? '<b class="bad">сейчас не хватает</b>' : "в норме") + (s.power.n ? `, провалов: ${s.power.n}` : "") : "";
+      panel.innerHTML = `<div class="cen"><p><button class="cbtn ghost" type="button" data-cen-back>← Все центры</button></p>`
+        + `<h2 class="cen-h">${cenName({ ...c, name: s.name })} <span class="cen-code">${esc(c.code)}</span></h2>`
+        + `<p><span class="st ${c.off ? "arch" : c.online ? "ok" : "wait"}">${c.off ? "помощь выключена " + cenWhen(c.off_at) : c.online ? "на связи" : "нет связи"}</span>`
+        + ` <span class="muted small">${c.at ? "последняя сводка " + cenWhen(c.at) : "сводок ещё не было"}</span></p>`
+        + (note ? `<p class="msg ok">${esc(note)}</p>` : "")
+        + (c.warn.length ? `<ul class="cen-warns">${c.warn.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : "")
+        + `<form class="kab-up cen-form" data-cen-form><label>Название<input name="title" maxlength="80" value="${esc(c.title)}" placeholder="${esc(s.name || "")}"></label>`
+        + `<label>Заметка: где стоит, чей<textarea name="note" rows="2" maxlength="2000">${esc(c.note)}</textarea></label><button class="cbtn" type="submit">Сохранить</button></form>`
+        + `<h3>Сводка</h3><div class="tbl-wrap"><table class="kab-tbl cen-tbl"><tbody>`
+        + row("Имя центра", esc(s.name)) + row("Версия", esc(s.v) + (s.upd ? ` · <b>есть новая ${esc(s.upd)}</b>` : "")) + row("Модель", esc(s.model)) + row("Имя в сети", esc(s.host))
+        + row("Включён", s.up != null ? cenDur(s.up) : "") + row("Программа работает", s.run != null ? cenDur(s.run) : "")
+        + row("Процессор", s.cpu != null ? s.cpu + " %" : "") + row("Температура", s.temp != null ? (s.temp >= 80 ? `<b class="bad">${s.temp} °C</b>` : s.temp + " °C") : "")
+        + row("Память", s.ram ? cenMb(s.ram) : "") + row("Карта", s.disk ? cenMb(s.disk) : "") + row("Питание", pw) + row("Сеть", net) + row("В списке с", cenWhen(c.created))
+        + `</tbody></table></div>`
+        + `<h3>Комнаты</h3>` + ((s.rooms || []).length ? `<div class="tbl-wrap"><table class="kab-tbl"><thead><tr><th>Комната</th><th>Колонка</th><th>Состояние</th></tr></thead><tbody>`
+          + s.rooms.map(r => `<tr><td><b>${esc(r.n)}</b></td><td>${esc(r.model)}</td><td>${r.on ? (r.play ? "играет" : "включена") : "выключена"}`
+            + ` · <span class="${r.on && !["ready", "off"].includes(r.st) ? "bad" : ""}">${esc(CEN_ST[r.st] || r.st)}</span></td></tr>`).join("") + "</tbody></table></div>" : "<p class=\"muted\">Комнат нет.</p>")
+        + `<h3>Перезапуски программы</h3>` + (c.runs.length ? `<p class="small">${c.runs.map(cenWhen).join(" · ")}</p>` : '<p class="muted">Пока не было.</p>')
+        + `<h3>Журнал</h3>` + (c.off ? '<p class="muted">Владелец центра выключил помощь: журнал не запросить.</p>'
+          : c.log_req ? `<p>Ждём, до 5 минут <span class="muted small">(запрошено ${cenWhen(c.log_req)})</span> <button class="cbtn ghost" type="button" data-cen-re>Обновить</button></p>`
+          : '<p><button class="cbtn" type="button" data-cen-logreq>Запросить журнал</button></p>')
+        + (c.logs.length ? `<ul class="kab-files">${c.logs.map(l => `<li>${cenWhen(l.at)}, ${Math.max(1, Math.round(l.size / 1024))} КБ `
+          + `<button class="cbtn ghost" type="button" data-cen-see="${l.id}">Посмотреть</button> <button class="cbtn ghost" type="button" data-cen-dl="${l.id}">Скачать</button></li>`).join("")}</ul>` : "")
+        + `<pre class="cen-log" data-cen-log hidden></pre>`
+        + `<p class="kab-del"><button class="cbtn ghost" type="button" data-cen-del>Удалить из списка</button></p></div>`;
+      // журнал запрошен — карточка сама обновляется раз в 30 секунд, пока открыта
+      if (c.log_req && !c.off) cenTimer = setTimeout(() => { if ($("[data-cen-re]", panel)) cenCard(id); }, 30000);
+      const getLog = async lid => { const r = await kabApi("centr_log&id=" + lid).catch(() => ({})); return r.ok ? r : null; };
+      $("[data-cen-form]", panel).addEventListener("submit", async ev => {
+        ev.preventDefault();
+        const f = ev.target, r = await kabApi("centr_set", { id, title: f.title.value, note: f.note.value }).catch(() => ({}));
+        cenCard(id, r.ok ? "Сохранено." : "");
+      });
+      panel.onclick = async ev => {
+        const t = ev.target;
+        if (t.closest("[data-cen-back]")) return tabCentres();
+        if (t.closest("[data-cen-re]")) return cenCard(id);
+        if (t.closest("[data-cen-logreq]")) { await kabApi("centr_logreq", { id }).catch(() => {}); return cenCard(id); }
+        if (t.closest("[data-cen-del]")) {
+          if (!confirm("Убрать центр из списка? Его журналы удалятся. Если центр снова пришлёт сводку, он появится в списке заново, без названия и заметки.")) return;
+          await kabApi("centr_del", { id }).catch(() => {});
+          return tabCentres();
+        }
+        const see = t.closest("[data-cen-see]"), dl = t.closest("[data-cen-dl]");
+        if (!see && !dl) return;
+        const l = await getLog((see || dl).dataset[see ? "cenSee" : "cenDl"]);
+        if (!l) return alert("Журнал не найден: возможно, его уже удалили.");
+        if (see) { const pre = $("[data-cen-log]", panel); pre.textContent = l.body; pre.hidden = false; pre.scrollIntoView({ block: "nearest" }); return; }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([l.body], { type: "text/plain;charset=utf-8" }));
+        a.download = `centr-${c.code}-${l.at.slice(0, 16).replace(/[ :]/g, "-")}.txt`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      };
+    };
+
     const tabProfile = () => {
       panel.innerHTML = "";
       setupForm(false);
@@ -2785,7 +2874,7 @@
       if (user.status === "form") { main.before(form); setupForm(true); return show(form); }
       show(main); head();
       // документы — клиентам (владелец 03.11.2026: у дилера их нет), материалы — только сотрудникам
-      const tabs = staff ? [["users", "Пользователи"], ["leads", "Заявки"], ["smetas", "Сметы"], ["projects", "Проекты"], ["trips", "Командировки"], ["cat", "Ассортимент"], ["docs", "Документы"], ["mats", "Материалы"], ["profile", "Мои данные"]]
+      const tabs = staff ? [["users", "Пользователи"], ["leads", "Заявки"], ["smetas", "Сметы"], ["projects", "Проекты"], ["trips", "Командировки"], ["cat", "Ассортимент"], ["docs", "Документы"], ["mats", "Материалы"], ["centres", "Центры"], ["profile", "Мои данные"]]
         : [["smetas", "Сметы"], ["leads", "Заявки"], ...(user.role === "client" ? [["docs", "Документы"]] : []), ["profile", "Мои данные"]];
       // карточка человека из поиска: #p=u<номер> или #p=t<телефон> — вкладки без выбранной (владелец 06.11.2026)
       const pk = staff && /^#p=[ut]\d+$/.test(location.hash) ? location.hash.slice(3) : "";
@@ -2795,7 +2884,7 @@
       edBanner();
       PERSON = null;
       if (pk) return tabPerson(pk);
-      ({ users: tabUsers, leads: tabLeads, smetas: tabSmetas, projects: tabProjects, trips: tabTrips, cat: tabCat, docs: tabDocs, mats: tabMats, profile: tabProfile })[cur]();
+      ({ users: tabUsers, leads: tabLeads, smetas: tabSmetas, projects: tabProjects, trips: tabTrips, cat: tabCat, docs: tabDocs, mats: tabMats, centres: tabCentres, profile: tabProfile })[cur]();
     };
     addEventListener("hashchange", () => { if (user && user.status !== "form") route(); });
     $("[data-kab-logout]").addEventListener("click", async () => {

@@ -130,6 +130,14 @@ function kab_db(): PDO {
     // kind: doc — документ клиента (user_id, object — объект), mat — материал сотрудников (object — раздел). path — относительно папки данных
     $db->exec("CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
         object TEXT DEFAULT '', title TEXT, name TEXT, path TEXT, size INTEGER, uploaded_by INTEGER, created_at TEXT)");
+    // музыкальные центры (задание чата «Настройка HomePod» 02.01.2027, владелец: «открываю всем… все сейчас у нас тестируют»): centr.php принимает
+    // сводку раз в 5 минут, вкладка «Центры» в кабинете — только сотрудникам. key_hash — sha256 ключа центра; stat — последняя сводка после
+    // очистки (kab_centr_stat); runs — когда программа перезапускалась (последние 20); bad — {комната: с какого времени включена и не на связи};
+    // off — помощь выключена владельцем центра; log_req — сотрудник запросил журнал. IP дома не хранится: centr_new — хеш адреса на сутки, для предела новых
+    $db->exec("CREATE TABLE IF NOT EXISTS centres (id TEXT PRIMARY KEY, key_hash TEXT NOT NULL, created_at TEXT, stat TEXT DEFAULT '', stat_at TEXT, last_t INTEGER DEFAULT 0,
+        runs TEXT DEFAULT '[]', bad TEXT DEFAULT '{}', off INTEGER DEFAULT 0, off_at TEXT, log_req TEXT, title TEXT DEFAULT '', note TEXT DEFAULT '')");
+    $db->exec('CREATE TABLE IF NOT EXISTS centr_logs (id INTEGER PRIMARY KEY, cid TEXT NOT NULL, created_at TEXT, size INTEGER, body TEXT)');
+    $db->exec('CREATE TABLE IF NOT EXISTS centr_new (iph TEXT, t INTEGER)');
     return $db;
 }
 
@@ -441,4 +449,52 @@ const KAB_STATUS_NAME = ['new' => 'Новая', 'work' => 'В работе', 'kp
 
 function kab_who(array $u): string {
     return trim(($u['name'] ?: $u['tg_name']) . ($u['tg_username'] ? ' (@' . $u['tg_username'] . ')' : ''));
+}
+
+// ---- музыкальные центры (02.01.2027): общее для centr.php (приём) и kab.php (вкладка «Центры») ----
+const KAB_CENTR_ROOM_ST = ['ready', 'off', 'connecting', 'asleep', 'hung', 'conflict', 'error', 'stopped', 'searching'];
+const KAB_CENTR_ONLINE = 720;   // сводка не старше 12 минут — «на связи»
+const KAB_CENTR_LOG_DAYS = 14;  // журналы: последние 3 на центр, не дольше 14 дней
+
+// сводка центра — чужой текст: только известные поля, строки обрезаны, числа приведены. Страница всё равно выводит экранированным
+function kab_centr_stat(array $s): array {
+    $str = function ($v, int $max): string { return is_scalar($v) ? kab_clean((string) $v, $max) : ''; };
+    $num = function ($v): ?float { return is_numeric($v) && is_finite((float) $v) ? round((float) $v, 1) : null; };
+    $mb = function ($v) use ($num): ?array { return is_array($v) ? ['total' => $num($v['total'] ?? null), 'used' => $num($v['used'] ?? null)] : null; };
+    $out = ['v' => $str($s['v'] ?? '', 32), 'name' => $str($s['name'] ?? '', 80), 'host' => $str($s['host'] ?? '', 80), 'model' => $str($s['model'] ?? '', 120),
+        'up' => $num($s['up'] ?? null), 'run' => $num($s['run'] ?? null), 'cpu' => $num($s['cpu'] ?? null), 'temp' => $num($s['temp'] ?? null),
+        'ram' => $mb($s['ram'] ?? null), 'disk' => $mb($s['disk'] ?? null), 'upd' => $str($s['upd'] ?? '', 32), 'power' => null, 'net' => null, 'rooms' => []];
+    if (is_array($s['power'] ?? null)) $out['power'] = ['now' => !empty($s['power']['now']), 'n' => (int) ($num($s['power']['n'] ?? 0) ?? 0)];
+    if (is_array($s['net'] ?? null)) {
+        $k = $str($s['net']['kind'] ?? '', 10);
+        $out['net'] = ['kind' => in_array($k, ['wifi', 'cable', 'net'], true) ? $k : '', 'q' => $num($s['net']['q'] ?? null)];
+    }
+    foreach (array_slice(is_array($s['rooms'] ?? null) ? array_values($s['rooms']) : [], 0, 64) as $r) {
+        if (!is_array($r)) continue;
+        $st = $str($r['st'] ?? '', 20);
+        $out['rooms'][] = ['n' => $str($r['n'] ?? '', 80), 'model' => $str($r['model'] ?? '', 80), 'on' => !empty($r['on']), 'play' => !empty($r['play']),
+            'st' => in_array($st, KAB_CENTR_ROOM_ST, true) ? $st : 'error'];
+    }
+    return $out;
+}
+
+// предупреждения по центру для списка и карточки: нет связи, перегрев, питание, память и карта, комната не на связи дольше 10 минут
+function kab_centr_warn(array $c, int $now): array {
+    if ((int) $c['off']) return ['Помощь выключена владельцем центра'];
+    $w = [];
+    $s = json_decode((string) $c['stat'], true) ?: [];
+    $at = $c['stat_at'] ? (int) strtotime((string) $c['stat_at']) : 0;
+    if (!$at || $now - $at > KAB_CENTR_ONLINE) $w[] = 'Нет связи';
+    if (($s['temp'] ?? null) !== null && $s['temp'] >= 80) $w[] = 'Перегрев: ' . $s['temp'] . ' °C';
+    if (!empty($s['power']['now'])) $w[] = 'Не хватает питания';
+    foreach (['ram' => 'Память', 'disk' => 'Карта'] as $k => $t)
+        if (!empty($s[$k]['total']) && ($s[$k]['used'] ?? 0) / $s[$k]['total'] > 0.9) $w[] = $t . ' занята на ' . round($s[$k]['used'] / $s[$k]['total'] * 100) . ' %';
+    foreach (json_decode((string) $c['bad'], true) ?: [] as $n => $t) if ($now - (int) $t > 600) $w[] = 'Комната «' . $n . '» не на связи';
+    return $w;
+}
+
+// уборка: журналы старше 14 дней, хеши адресов старше суток
+function kab_centr_gc(PDO $db): void {
+    $db->prepare('DELETE FROM centr_logs WHERE created_at < ?')->execute([date('Y-m-d H:i:s', time() - KAB_CENTR_LOG_DAYS * 86400)]);
+    $db->prepare('DELETE FROM centr_new WHERE t < ?')->execute([time() - 86400]);
 }

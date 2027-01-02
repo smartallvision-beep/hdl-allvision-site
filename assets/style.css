@@ -1381,3 +1381,21 @@ form.lead.flash-on { animation: flashOn 1.6s ease-out; }
 .av-video video { display: block; width: 100%; max-width: 1100px; height: auto; aspect-ratio: 16 / 9; border-radius: 18px; background: #111;
   box-shadow: 0 14px 40px rgba(42,11,46,.18); }
 @media (max-width: 600px) { .av-video { padding: 28px 0 4px; } .av-video video { border-radius: 12px; } }
+
+/* кабинет: музыкальные центры (02.01.2027) — список карточками, удобно с телефона */
+.cen-list { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
+.cen-item { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.cen-item:hover { border-color: var(--brand); }
+.cen-item.bad { border-left: 4px solid var(--bad); }
+.cen-top { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; }
+.cen-sub { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.cen-warn { display: block; margin-top: 4px; font-size: 14px; color: var(--bad); font-weight: 600; }
+.cen-code { font: 600 13px/1 ui-monospace, Menlo, Consolas, monospace; background: #f1edf0; border-radius: 6px; padding: 3px 6px; color: var(--muted); }
+.cen-h { margin: 4px 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.cen-warns { margin: 8px 0 14px; padding-left: 20px; color: var(--bad); font-weight: 600; }
+.cen-form { display: grid; gap: 8px; max-width: 560px; }
+.cen-form label { display: grid; gap: 4px; }
+.cen-form .cbtn { justify-self: start; }
+.cen-tbl th { width: 40%; color: var(--muted); font-weight: 600; }
+.cen .bad { color: var(--bad); }
+.cen-log { max-height: 60vh; overflow: auto; background: #1d1a1c; color: #eee; padding: 12px; border-radius: 10px; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
